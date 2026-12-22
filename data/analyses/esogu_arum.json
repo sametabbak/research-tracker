@@ -1,7 +1,7 @@
 {
   "center_id": "esogu_arum",
   "center_name": "ESOGÜ ARUM",
-  "last_updated": "2026-05-25",
+  "last_updated": "2026-12-22",
   "source_url": "https://arum.ogu.edu.tr/Sayfa/Index/148/analiz-ucretleri/",
   "kdv_note": "Fiyatlara KDV dahil değildir.",
   "analyses": [
@@ -231,15 +231,6 @@
       "keyword_group": "TEM ve STEM (Geçirimli Elektron Mikroskobu) Analizleri"
     },
     {
-      "name": "12.16 Sertifikalı Eğitim Paketi (Teorik ve Uygulama İçeren) İçin Günlük (8 Saat) Laboratuvar Kullanımı*****",
-      "category": "TEM-Geçirimli Elektron Mikroskobu",
-      "price": 14000,
-      "currency": "TRY",
-      "unit": "Gün",
-      "notes": "",
-      "keyword_group": "Eğitim, Danışmanlık ve Raporlama"
-    },
-    {
       "name": "Konfokal Mikroskop ile Görüntüleme*",
       "category": "",
       "price": 2350,
@@ -341,7 +332,7 @@
     {
       "name": "Rietveld Analizi",
       "category": "",
-      "price": 10500,
+      "price": 4079,
       "currency": "TRY",
       "unit": "Adet",
       "notes": "",
@@ -2202,6 +2193,86 @@
       "currency": "TRY",
       "manual": true,
       "keyword_group": "Kütle Spektrometrisi (LC-MS, GC-MS)"
+    },
+    {
+      "name": "Cihaz Kullan ı c ı Eğitim Paketleri (Teorik ve uygulama İçeren) İçin Günlük (8 saat) Laboratuvar Kullanımı *",
+      "category": "",
+      "price": 14000,
+      "currency": "TRY",
+      "unit": "Gün",
+      "notes": ""
+    },
+    {
+      "name": "Cihaz Kullan ı c ı Eğitim Paketleri (Teorik ve uygulama İçeren) İçin Günlük (8 saat) Laboratuvar Kullanımı*",
+      "category": "",
+      "price": 14000,
+      "currency": "TRY",
+      "unit": "Gün",
+      "notes": ""
+    },
+    {
+      "name": "Cihaz Kullan ı c ı Eğitim Paketleri (Teorik ve Uygulama İçeren) İçin Günlük (8 saat) Laboratuvar Kullanımı*",
+      "category": "",
+      "price": 14000,
+      "currency": "TRY",
+      "unit": "Gün",
+      "notes": ""
+    },
+    {
+      "name": "Cihaz Kullan ı c ı Eğitim Paketleri (Teorik ve Uygulama İçeren) İçin Günlük (8 saat) Laboratuvar Kullanımı***",
+      "category": "",
+      "price": 14000,
+      "currency": "TRY",
+      "unit": "Gün",
+      "notes": ""
+    },
+    {
+      "name": "Cihaz Kullan ı c ı Eğitim Paketi (Teorik ve Uygulama İçeren) İçin Günlük (8 Saat)*****",
+      "category": "",
+      "price": 14000,
+      "currency": "TRY",
+      "unit": "Gün",
+      "notes": ""
+    },
+    {
+      "name": "Cihaz Kullan ı c ı Eğitim Paketleri (Teorik ve uygulama İçeren) İçin Günlük (8 saat)**",
+      "category": "",
+      "price": 14000,
+      "currency": "TRY",
+      "unit": "Gün",
+      "notes": ""
+    },
+    {
+      "name": "Cihaz Kullan ı c ı Eğitim Paketleri (Teorik ve uygulama İçeren) İçin Günlük (8 saat)*",
+      "category": "",
+      "price": 14000,
+      "currency": "TRY",
+      "unit": "Gün",
+      "notes": ""
+    },
+    {
+      "name": "Cihaz Kullan ı c ı Eğitim Paketleri (Teorik ve Uygulama İçeren) İçin Günlük (8 saat)*",
+      "category": "",
+      "price": 14000,
+      "currency": "TRY",
+      "unit": "Gün",
+      "notes": ""
+    },
+    {
+      "name": "Eğitim Paketleri (Teorik ve Uygulama İçeren) İçin Günlük (8 saat) Laboratuvar Kullanımı*",
+      "category": "",
+      "price": 14000,
+      "currency": "TRY",
+      "unit": "Gün",
+      "notes": ""
+    },
+    {
+      "name": "Cihaz Kullan ı c ı Paketleri (Teorik ve Uygulama İçeren) İçin Günlük (8 saat) *",
+      "category": "",
+      "price": 14000,
+      "currency": "TRY",
+      "unit": "Gün",
+      "notes": ""
     }
   ]
 }
