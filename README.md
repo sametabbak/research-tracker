@@ -13,6 +13,7 @@ analizbul-data/
   ├── tracker.py                  ← Ana çalıştırıcı
   ├── json_exporter.py            ← Uygulama için JSON çıktısı
   ├── diff_engine.py              ← Anlık görüntü karşılaştırma
+  ├── price_merge.py              ← Fiyat değişikliklerini listeye işler
   ├── notifier.py                 ← Değişiklik bildirimleri
   ├── requirements.txt
   │
@@ -53,12 +54,17 @@ tracker.py çalışır
 Her aktif merkez için:
     ├── Doğru fetcher'ı çağırır (html_table, html_then_pdf, manual)
     ├── Kayıtlı snapshot ile karşılaştırır
-    ├── Değişiklik varsa → GitHub Issue açar + bildirim gönderir
-    ├── Snapshot'ı günceller
-    └── data/ klasörüne yapılandırılmış JSON yazar
+    ├── Değişiklik varsa → çalıştırma kaydına yazar
+    ├── Yalnızca sayfada değişen fiyatları/satırları data/ listesine işler
+    └── Snapshot'ı günceller
     ↓
-git commit + push (snapshot ve data değişiklikleri)
+git commit + push → staging (inceleme panelinden onaylanır)
 ```
+
+`data/analyses/*.json` listeleri esas kabul edilir: panelde düzenlenen adlar, kategoriler,
+gruplar ve elle eklenen analizler korunur. Güvenle eşleştirilemeyen değişiklikler
+tahmin edilmez; Actions çalıştırma sayfasında **"elle kontrol edin"** uyarısı olarak
+gösterilir. Bir merkezin sitesi açılmazsa diğer merkezler etkilenmez.
 
 ---
 
@@ -74,6 +80,9 @@ python tracker.py
 
 # Tek merkez
 python tracker.py aku_tuam
+
+# Testler
+python -m unittest discover tests
 ```
 
 ---

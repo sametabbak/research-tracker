@@ -7,13 +7,15 @@ Key improvements over v1:
   - Better price parsing (handles ranges, hourly rates, Turkish formatting)
   - Category inference from section headers when no category column exists
   - Skips known noise rows (page numbers, footers, empty cells)
-  - Writes data/ files only when content has actually changed
+  - Merges changes into the curated file instead of rebuilding it (price_merge.py)
 """
 
 import json
 import re
 from pathlib import Path
 from datetime import datetime, timezone
+
+import price_merge
 
 DATA_DIR = Path(__file__).parent / "data"
 
@@ -30,46 +32,61 @@ NOISE_PATTERNS = [
 
 # ── Entry point ───────────────────────────────────────────────────────────────
 
-def export_center(center: dict, result: dict, diff_report: dict) -> None:
+def export_center(center: dict, result: dict, diff_report: dict,
+                  previous: dict | None = None) -> dict:
+    """
+    Apply what changed on the page since `previous` (the last snapshot) to the
+    curated analyses file. Returns the merge report (see price_merge.merge).
+    """
     DATA_DIR.mkdir(exist_ok=True)
     (DATA_DIR / "analyses").mkdir(exist_ok=True)
     (DATA_DIR / "history").mkdir(exist_ok=True)
 
-    # Load existing keyword_group assignments before overwriting the file.
-    # The tracker updates prices/units but must never erase group assignments
-    # made by auto_categorizer or by a human in the review panel.
-    existing_groups = _load_existing_keyword_groups(center)
+    new_items, new_skipped = parse_source(center, result)
+    old_items, old_skipped = parse_source(center, previous) if previous else (None, [])
 
-    analyses = _parse_analyses(center, result)
-
-    if not analyses:
+    if not new_items:
         _print_table_diagnostics(center, result)
+    _check_not_collapsed(old_items, new_items)
 
-    # Carry keyword_group forward from the previous version of the file
-    for entry in analyses:
-        name = entry.get("name", "").strip()
-        if name and not entry.get("keyword_group") and name in existing_groups:
-            entry["keyword_group"] = existing_groups[name]
+    # A file that exists but cannot be read must stop here, not be replaced.
+    path     = DATA_DIR / "analyses" / f"{center['id']}.json"
+    existing = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+    analyses, report = price_merge.merge(existing.get("analyses", []), old_items, new_items)
+
+    # Rows the parser cannot split reliably: never guess, but say they changed
+    if previous:
+        known = set(old_skipped)
+        report["unresolved"] += [f"Ayrıştırılamayan satır değişti: {r}"
+                                 for r in new_skipped if r not in known]
 
     # Merge manually maintained overrides
     overrides_path = DATA_DIR / "overrides" / f"{center['id']}.json"
     if overrides_path.exists():
         try:
             overrides_data = json.loads(overrides_path.read_text(encoding="utf-8"))
-            override_entries = overrides_data.get("overrides", [])
-            if override_entries:
-                existing_names = {a["name"] for a in analyses}
-                for ov in override_entries:
-                    if ov.get("name") and ov["name"] not in existing_names:
-                        analyses.append(ov)
-                        existing_names.add(ov["name"])
+            existing_names = {a["name"] for a in analyses}
+            for ov in overrides_data.get("overrides", []):
+                if ov.get("name") and ov["name"] not in existing_names:
+                    analyses.append(ov)
+                    existing_names.add(ov["name"])
         except Exception as exc:
             print(f"  ⚠️  Override dosyası okunamadı ({center['id']}): {exc}")
 
-    _write_analyses(center, analyses)
-    _update_history(center, diff_report, analyses)
+    _write_analyses(center, analyses, existing)
+    _update_history(center, diff_report, analyses, report)
     _rebuild_centers_index()
-    _rebuild_keywords()
+    return report
+
+
+def _check_not_collapsed(old_items: list | None, new_items: list) -> None:
+    """A page that suddenly lost most of its rows is broken, not repriced."""
+    if old_items and len(new_items) < len(old_items) * 0.5:
+        raise ValueError(
+            f"Sayfadan yalnızca {len(new_items)} analiz okunabildi (önceki: {len(old_items)}). "
+            "Sayfa yapısı değişmiş olabilir; veriler korunuyor."
+        )
 
 
 def _print_table_diagnostics(center: dict, result: dict) -> None:
@@ -110,109 +127,124 @@ def _print_table_diagnostics(center: dict, result: dict) -> None:
 
 # ── Analysis parsing ──────────────────────────────────────────────────────────
 
-def _parse_analyses(center: dict, result: dict) -> list[dict]:
+def parse_source(center: dict, result: dict) -> tuple[list[dict], list[str]]:
     """
     Convert raw table rows into structured Analysis objects.
+    Returns (analyses, skipped): `skipped` holds rows that contain prices but
+    cannot be split into single analyses reliably.
 
     Priority:
     1. Use explicit column_map from centers.json if provided
     2. Auto-detect columns by scanning header row for Turkish keywords
     3. Fall back to col-0=name, col-1=price
     """
-    column_map: dict | None = center.get("column_map")
-    analyses:   list[dict]  = []
-    seen:       set[str]    = set()
+    analyses: list[dict] = []
+    skipped:  list[str]  = []
+    seen:     set[tuple] = set()
+
+    def add(name: str, price_raw: str, category: str, unit: str, notes: str) -> None:
+        name  = _sanitize_name(name)
+        price = _parse_price(price_raw)
+        if price is None or _is_noise(name):
+            return
+        key = (name.lower(), category.lower(), price)
+        if key in seen:
+            return
+        seen.add(key)
+        analyses.append({
+            "name":     name,
+            "category": category,
+            "price":    price,
+            "currency": "TRY",
+            "unit":     unit or _infer_unit(name, price_raw),
+            "notes":    notes,
+        })
 
     for table in result.get("tables", []):
         if len(table) < 2:
             continue
 
-        # Determine column indices
-        # Priority: column_name_map (by header text) > column_map (by index) > auto-detect
-        if center.get("column_name_map"):
-            cols = _resolve_columns_by_name(table[0], center["column_name_map"])
-        elif column_map:
-            cols = column_map
-        else:
-            cols = _detect_columns(table[0])
-
-        name_col  = cols.get("name",     0)
-        price_col = cols.get("price",    1)
-        cat_col   = cols.get("category")
-        unit_col  = cols.get("unit")
-        note_col  = cols.get("notes")
-
-        # Track current category from section headers
+        cols = _columns_for(center, table[0])
         current_category = ""
 
-        start_row = 1 if _is_header_row(table[0]) else 0
-        for row in table[start_row:]:
-            # Pad short rows
-            while len(row) <= max(name_col, price_col):
-                row.append("")
+        for r_idx, row in enumerate(table):
+            row = [str(c or "").strip() for c in row]
 
-            name  = _sanitize_name(row[name_col].strip()) if name_col < len(row) else ""
-            price_raw = row[price_col].strip() if price_col < len(row) else ""
-
-            # Detect category section headers (full-width rows with no price)
-            if _is_section_header(row, price_col):
-                current_category = name
+            # Header row — some pages repeat it, with other columns, mid-table
+            if _is_header_row(row, first=r_idx == 0):
+                cols = _columns_for(center, row)
                 continue
 
-            # Skip noise rows
-            if _is_noise(name):
+            name_col = cols.get("name", 0)
+            name_raw = row[name_col] if name_col < len(row) else ""
+            price_raw = _price_cell(row, name_col, cols.get("price", 1))
+
+            def cell(field: str) -> str:
+                i = cols.get(field)
+                return row[i] if i is not None and i < len(row) else ""
+
+            if not price_raw:
+                # Section headers are short rows without a price
+                if row[0] and len(row[0]) < 80 and _parse_price(row[0]) is None:
+                    current_category = _sanitize_name(name_raw)
                 continue
 
-            price = _parse_price(price_raw)
-            if not name or price is None:
+            category = cell("category") or current_category
+
+            # One cell may hold several analyses (merged PDF rows)
+            prices = PRICE_TOKEN.findall(re.sub(r"\(.*?\)", "", price_raw))
+            if len(prices) > 1 and not RANGE.search(price_raw):
+                heading, *names = [p.strip() for p in BULLETS.split(name_raw)]
+                if len(names) == len(prices):
+                    for n, p in zip(names, prices):
+                        add(n, p, _sanitize_name(heading), "", "")
+                else:
+                    skipped.append(f"{name_raw} | {price_raw}")
                 continue
 
-            # Deduplicate (same analysis, same center)
-            key = f"{name.lower()}_{price}"
-            if key in seen:
-                continue
-            seen.add(key)
-
-            category = ""
-            if cat_col is not None and cat_col < len(row):
-                category = row[cat_col].strip()
-            if not category:
-                category = current_category
-
-            unit = ""
-            if unit_col is not None and unit_col < len(row):
-                unit = row[unit_col].strip()
-            if not unit:
-                unit = _infer_unit(name, price_raw)
-
-            notes = ""
-            if note_col is not None and note_col < len(row):
-                notes = row[note_col].strip()
-
-            analyses.append({
-                "name":     name,
-                "category": category,
-                "price":    price,
-                "currency": "TRY",
-                "unit":     unit,
-                "notes":    notes,
-            })
+            add(BULLETS.sub(" ", name_raw), price_raw, category, cell("unit"), cell("notes"))
 
     # If tables yielded nothing and raw_text is available, try text-based parsing
     if not analyses and result.get("raw_text") and center.get("pdf_text_fallback"):
         analyses = _parse_pdf_text(result["raw_text"])
 
-    return analyses
+    return analyses, skipped
+
+
+# "2000 TL/Saat", "1.200,00 ₺" — a number that is explicitly money
+PRICE_TOKEN = re.compile(r"\d[\d.,]*\s*(?:TL|₺)(?:\s*/\s*[^\d\s]+)?", re.IGNORECASE)
+RANGE       = re.compile(r"\d\s*(?:TL|₺)?\s*[-–]\s*\d")
+BULLETS     = re.compile(r"[\uf0a7\uf0b7•▪]")
+
+
+def _columns_for(center: dict, header: list[str]) -> dict:
+    """column_name_map (by header text) > column_map (by index) > auto-detect."""
+    if center.get("column_name_map"):
+        return _resolve_columns_by_name(header, center["column_name_map"])
+    return center.get("column_map") or _detect_columns(header)
+
+
+def _price_cell(row: list[str], name_col: int, price_col: int) -> str:
+    """
+    Return the price text of a row. Rowspan cells make some rows shorter than
+    their header, which shifts the price; then use the last cell with money.
+    """
+    if price_col < len(row) and _parse_price(row[price_col]) is not None:
+        return row[price_col]
+    for cell in reversed(row[name_col + 1:]):
+        if PRICE_TOKEN.search(cell):
+            return cell
+    return ""
 
 
 def _detect_columns(header_row: list[str]) -> dict:
     """Auto-detect column indices from a header row."""
     mapping = {}
     for i, cell in enumerate(header_row):
-        c = cell.lower()
+        c = _tr_lower(cell)
         if any(k in c for k in ["analiz", "test", "hizmet", "ölçüm", "cihaz", "işlem"]):
             mapping.setdefault("name", i)
-        elif any(k in c for k in ["ücret", "fiyat", "bedel", "tutar", "tl", "₺"]):
+        elif re.search(r"ücret|fiyat|bedel|tutar|\btl\b|₺", c):
             mapping.setdefault("price", i)
         elif any(k in c for k in ["kategori", "grup", "tür", "alan", "bölüm"]):
             mapping.setdefault("category", i)
@@ -255,23 +287,19 @@ def _resolve_columns_by_name(header_row: list[str], column_name_map: dict) -> di
     return resolved
 
 
-def _is_header_row(row: list[str]) -> bool:
-    """Return True if the row looks like a header (contains typical header words)."""
-    text = " ".join(row).lower()
-    return any(k in text for k in ["analiz", "ücret", "fiyat", "bedel", "hizmet"])
-
-
-def _is_section_header(row: list[str], price_col: int) -> bool:
+def _is_header_row(row: list[str], first: bool) -> bool:
     """
-    A section header is a row that:
-      - Has a non-empty first cell
-      - Has an empty or missing price cell
-      - The first cell is reasonably short (category name, not analysis name)
+    Header rows name the columns and contain no price. Analysis names contain
+    words like "analiz" too, so the price check matters.
     """
-    if price_col < len(row) and row[price_col].strip():
+    if any(PRICE_TOKEN.search(c) for c in row) or _parse_price(row[-1]) is not None:
         return False
-    first = row[0].strip()
-    return bool(first) and len(first) < 80 and _parse_price(first) is None
+    text      = _tr_lower(" ".join(row))
+    has_price = any(k in text for k in ["ücret", "fiyat", "bedel"])
+    if first:
+        return has_price or any(k in text for k in ["analiz", "hizmet"])
+    # Mid-table: only short labels, not a sentence that mentions "fiyat"
+    return has_price and len([c for c in row if c]) > 1 and all(len(c) < 40 for c in row)
 
 
 def _is_noise(name: str) -> bool:
@@ -325,6 +353,7 @@ def _parse_price(raw: str) -> float | None:
       "1.200,00 ₺"   → 1200.0
       "800 TL"        → 800.0
       "1.500"         → 1500.0
+      "1,200.00"      → 1200.0
       "500-750"       → 500.0  (takes lower bound of range)
       "1.200,00 + KDV"→ 1200.0
       ""              → None
@@ -350,49 +379,32 @@ def _parse_price(raw: str) -> float | None:
     if "-" in cleaned:
         cleaned = cleaned.split("-")[0].strip()
 
-    # Turkish number formatting: 1.200,50 → 1200.50
-    if "," in cleaned and "." in cleaned:
-        # thousands dot + decimal comma
+    cleaned = cleaned.rstrip(".,")   # "4.500 TL." → "4.500"
+
+    if re.match(r"^\d{1,3}([.,]\d{3})+$", cleaned):
+        # thousands separators only: "1.200", "1,200", "1.200.000"
+        cleaned = re.sub(r"[.,]", "", cleaned)
+    elif cleaned.rfind(",") > cleaned.rfind("."):
+        # Turkish: 1.200,50 → 1200.50
         cleaned = cleaned.replace(".", "").replace(",", ".")
-    elif "," in cleaned:
-        # decimal comma only
-        cleaned = cleaned.replace(",", ".")
-    elif re.match(r"^\d{1,3}\.\d{3}$", cleaned):
-        # thousands dot only (e.g. "1.200")
-        cleaned = cleaned.replace(".", "")
+    else:
+        # English: 1,200.50 → 1200.50
+        cleaned = cleaned.replace(",", "")
 
     try:
         value = float(cleaned)
-        return value if value > 0 else None
+        if value <= 0:
+            return None
+        return int(value) if value.is_integer() else value
     except ValueError:
         return None
 
 
 # ── File writers ───────────────────────────────────────────────────────────────
 
-def _load_existing_keyword_groups(center: dict) -> dict[str, str]:
-    """
-    Read the current analyses file (if it exists) and return a mapping of
-    analysis name → keyword_group for every entry that has one.
-    Used to carry keyword_group assignments forward through tracker runs.
-    """
-    path = DATA_DIR / "analyses" / f"{center['id']}.json"
-    if not path.exists():
-        return {}
-    try:
-        data     = json.loads(path.read_text(encoding="utf-8"))
-        analyses = data.get("analyses", [])
-        return {
-            a["name"]: a["keyword_group"]
-            for a in analyses
-            if a.get("name") and a.get("keyword_group")
-        }
-    except Exception:
-        return {}
-
-
-def _write_analyses(center: dict, analyses: list[dict]) -> None:
+def _write_analyses(center: dict, analyses: list[dict], existing: dict) -> None:
     output = {
+        **existing,
         "center_id":    center["id"],
         "center_name":  center["name"],
         "last_updated": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
@@ -405,7 +417,7 @@ def _write_analyses(center: dict, analyses: list[dict]) -> None:
     print(f"[{center['name']}] 💾 {len(analyses)} analiz yazıldı → {path.name}")
 
 
-def _update_history(center: dict, diff_report: dict, analyses: list[dict]) -> None:
+def _update_history(center: dict, diff_report: dict, analyses: list[dict], report: dict) -> None:
     path = DATA_DIR / "history" / f"{center['id']}.json"
 
     if path.exists():
@@ -419,6 +431,8 @@ def _update_history(center: dict, diff_report: dict, analyses: list[dict]) -> No
             "type":           diff_report["status"],
             "added_rows":     diff_report.get("added_rows",   []),
             "removed_rows":   diff_report.get("removed_rows", []),
+            "price_changes":  report["updated"],
+            "unresolved":     report["unresolved"],
             "analysis_count": len(analyses),
         })
         history["events"] = history["events"][:50]
@@ -528,75 +542,36 @@ def _parse_pdf_text(raw_text: str) -> list[dict]:
 
 def _rebuild_centers_index() -> None:
     """
-    Writes data/centers.json — the file the panel and mobile app read.
+    Refresh data/centers.json — the file the panel and mobile app read.
 
-    Sources (merged in order):
-    1. Active centers in config/centers.json  (tracker-managed, full config)
-    2. Centers present in the current data/centers.json that are NOT in
-       config/centers.json — these are panel-added manual centers that must
-       be preserved across tracker runs.
+    Existing entries are owned by the panel: they are kept (including centers
+    that config/centers.json marks inactive because they are maintained by
+    hand) and only analysis_count / last_updated are refreshed. Active centers
+    from config/centers.json that are missing are added.
     """
     config_path = Path(__file__).parent / "config" / "centers.json"
     centers_cfg = json.loads(config_path.read_text(encoding="utf-8"))
-    cfg_ids     = {c["id"] for c in centers_cfg}
+    out_path    = DATA_DIR / "centers.json"
+    index       = json.loads(out_path.read_text(encoding="utf-8")) if out_path.exists() else []
+    known       = {c["id"] for c in index}
 
-    out_path = DATA_DIR / "centers.json"
+    for c in centers_cfg:
+        if c.get("active", False) and c["id"] not in known:
+            index.append({
+                "id":          c["id"],
+                "name":        c.get("name", c["id"]),
+                "university":  c.get("university", ""),
+                "city":        c.get("city", ""),
+                "url":         c.get("url", ""),
+                "pricing_url": c.get("pricing_url"),
+                "active":      True,
+                "reference":   c.get("reference", False),
+            })
 
-    # Collect panel-added centers (in data/centers.json but not in config)
-    panel_only: list[dict] = []
-    if out_path.exists():
-        try:
-            existing   = json.loads(out_path.read_text(encoding="utf-8"))
-            panel_only = [c for c in existing if c["id"] not in cfg_ids]
-        except Exception:
-            pass  # corrupted file — start fresh from config
-
-    def _build_entry(c: dict, *, active: bool = True) -> dict:
-        cid           = c["id"]
-        analyses_path = DATA_DIR / "analyses" / f"{cid}.json"
-        analysis_count, last_updated = 0, None
-        if analyses_path.exists():
-            try:
-                data           = json.loads(analyses_path.read_text(encoding="utf-8"))
-                analysis_count = len(data.get("analyses", []))
-                last_updated   = data.get("last_updated")
-            except Exception:
-                pass
-        return {
-            "id":             cid,
-            "name":           c.get("name", cid),
-            "university":     c.get("university", ""),
-            "city":           c.get("city", ""),
-            "url":            c.get("url", ""),
-            "pricing_url":    c.get("pricing_url"),
-            "active":         active,
-            "reference":      c.get("reference", False),
-            "analysis_count": analysis_count,
-            "last_updated":   last_updated,
-        }
-
-    # 1. Tracker-managed centers (config/centers.json)
-    index = [
-        _build_entry(c)
-        for c in centers_cfg
-        if c.get("active", False)
-    ]
-
-    # 2. Panel-added centers not in config — preserve them as-is
-    for c in panel_only:
-        if c.get("active", True):
-            index.append(_build_entry(c, active=c.get("active", True)))
+    for c in index:
+        path = DATA_DIR / "analyses" / f"{c['id']}.json"
+        data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        c["analysis_count"] = len(data.get("analyses", []))
+        c["last_updated"]   = data.get("last_updated")
 
     out_path.write_text(json.dumps(index, ensure_ascii=False, indent=2), encoding="utf-8")
-    note = f", {len(panel_only)} panel-eklenen korundu" if panel_only else ""
-    print(f"📋 Merkez indeksi güncellendi ({len(index)} aktif merkez{note}) → {out_path}")
-
-
-def _rebuild_keywords() -> None:
-    """
-    keywords.json is now a group-definition file only.
-    Individual analysis → group assignments live in the analyses files
-    as keyword_group fields, maintained by auto_categorizer.py.
-    This function is intentionally a no-op; kept for API compatibility.
-    """
-    pass

@@ -321,6 +321,7 @@
     "fetch_method": "manual",
     "active": true,
     "reference": false,
+    "notes": "Ücretlendirme sayfasını manuel kontrol edin ve panel üzerinden güncelleyin.",
     "check_months": [
       12,
       1,
@@ -340,6 +341,7 @@
     "fetch_method": "manual",
     "active": true,
     "reference": false,
+    "notes": "Ücretlendirme sayfasını manuel kontrol edin ve panel üzerinden güncelleyin.",
     "check_months": [
       12,
       1,

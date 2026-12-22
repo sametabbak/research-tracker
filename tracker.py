@@ -15,8 +15,8 @@ import sys
 from pathlib import Path
 from urllib.parse import urlparse
 
-from diff_engine import diff, save_snapshot
-from notifier import notify, notify_manual, notify_error
+from diff_engine import diff, load_snapshot, save_snapshot
+from notifier import notify, notify_manual, notify_error, notify_merge
 from json_exporter import export_center
 
 from fetchers import html_table, html_then_pdf, manual, taum, barum, cutam, bitam, daytam, gazi_gutmam, hacettepe_hunitek, gaun_ulutem
@@ -94,28 +94,35 @@ def load_centers(target_id: str | None = None) -> list[dict]:
 
 # ── Per-center runner ─────────────────────────────────────────────────────────
 
-def run(center: dict) -> None:
+def run(center: dict) -> bool:
+    """
+    Process one center. Returns False if it failed. A failure never stops the
+    other centers: the workflow commits only after tracker.py has finished.
+    """
     method   = center["fetch_method"]
     fetch_fn = FETCHERS.get(method)
 
     if fetch_fn is None:
         print(f"[{center['name']}] ⏭️  Skipping — fetcher '{method}' not implemented yet.")
-        return
+        return True
 
     try:
         result = fetch_fn(center)
+
+        if result.get("manual"):
+            notify_manual(center)
+            return True
+
+        diff_report = diff(center["id"], result)
+        notify(center, diff_report)
+        report = export_center(center, result, diff_report, load_snapshot(center["id"]))
+        notify_merge(center, report)
+        # Last: if anything above fails, the change is detected again next run
+        save_snapshot(result)
+        return True
     except Exception as e:
         notify_error(center, e)
-        return
-
-    if result.get("manual"):
-        notify_manual(center)
-        return
-
-    diff_report = diff(center["id"], result)
-    notify(center, diff_report)
-    save_snapshot(result)
-    export_center(center, result, diff_report)
+        return False
 
 
 # ── Entry point ───────────────────────────────────────────────────────────────
@@ -146,8 +153,12 @@ def main() -> None:
             )
 
     print(f"Running tracker for {len(centers)} center(s)...\n")
-    for center in centers:
-        run(center)
+    failed = [c["name"] for c in centers if not run(c)]
+
+    if failed:
+        print(f"❌ {len(failed)}/{len(centers)} merkez okunamadı: {', '.join(failed)}")
+    if len(failed) == len(centers):
+        sys.exit(1)
 
 
 if __name__ == "__main__":
