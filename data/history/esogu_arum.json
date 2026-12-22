@@ -1,4 +1,256 @@
 {
   "center_id": "esogu_arum",
-  "events": []
+  "events": [
+    {
+      "date": "2026-12-22",
+      "type": "changed",
+      "added_rows": [
+        [
+          "43.06",
+          "Cihaz Kullan ı c ı Eğitim Paketleri (Teorik ve Uygulama İçeren) İçin Günlük (8 saat) Laboratuvar Kullanımı*",
+          "Gün",
+          "14000"
+        ],
+        [
+          "11.10",
+          "Cihaz Kullan ı c ı Eğitim Paketleri (Teorik ve uygulama İçeren) İçin Günlük (8 saat) Laboratuvar Kullanımı *",
+          "Gün",
+          "14000"
+        ],
+        [
+          "51.01",
+          "Eğitim Paketleri (Teorik ve Uygulama İçeren) İçin Günlük (8 saat) Laboratuvar Kullanımı*",
+          "Gün",
+          "14000"
+        ],
+        [
+          "42.12",
+          "Cihaz Kullan ı c ı Eğitim Paketleri (Teorik ve Uygulama İçeren) İçin Günlük (8 saat)*",
+          "Gün",
+          "14000"
+        ],
+        [
+          "32.08",
+          "Cihaz Kullan ı c ı Eğitim Paketleri (Teorik ve uygulama İçeren) İçin Günlük (8 saat) Laboratuvar Kullanımı*",
+          "Gün",
+          "14000"
+        ],
+        [
+          "21.06",
+          "Cihaz Kullan ı c ı Eğitim Paketleri (Teorik ve uygulama İçeren) İçin Günlük (8 saat)**",
+          "Gün",
+          "14000"
+        ],
+        [
+          "71.07",
+          "Cihaz Kullan ı c ı Paketleri (Teorik ve Uygulama İçeren) İçin Günlük (8 saat) *",
+          "Gün",
+          "14000"
+        ],
+        [
+          "63.03",
+          "Cihaz Kullan ı c ı Eğitim Paketleri (Teorik ve Uygulama İçeren) İçin Günlük (8 saat)*",
+          "Gün",
+          "14000"
+        ],
+        [
+          "41.25",
+          "Cihaz Kullan ı c ı Eğitim Paketleri (Teorik ve uygulama İçeren) İçin Günlük (8 saat)*",
+          "Gün",
+          "14000"
+        ],
+        [
+          "12.16",
+          "Cihaz Kullan ı c ı Eğitim Paketi (Teorik ve Uygulama İçeren) İçin Günlük (8 Saat)*****",
+          "Gün",
+          "14000"
+        ],
+        [
+          "52.18",
+          "Cihaz Kullan ı c ı Eğitim Paketleri (Teorik ve Uygulama İçeren) İçin Günlük (8 saat) Laboratuvar Kullanımı***",
+          "Gün",
+          "14000"
+        ],
+        [
+          "35.05",
+          "Cihaz Kullan ı c ı Eğitim Paketleri (Teorik ve uygulama İçeren) İçin Günlük (8 saat)**",
+          "Gün",
+          "14000"
+        ],
+        [
+          "31.06",
+          "Rietveld Analizi",
+          "Adet",
+          "4079"
+        ],
+        [
+          "31.11",
+          "Cihaz Kullan ı c ı Eğitim Paketleri (Teorik ve uygulama İçeren) İçin Günlük (8 saat) Laboratuvar Kullanımı*",
+          "Gün",
+          "14000"
+        ]
+      ],
+      "removed_rows": [
+        [
+          "",
+          "DSC Analizi (-150 °C – 600 °C) 3 Saat",
+          "Numune",
+          "1980"
+        ],
+        [
+          "51.01",
+          "Sertifikalı Eğitim Paketleri (Teorik ve Uygulama İçeren) İçin Günlük (8 saat) Laboratuvar Kullanımı*",
+          "Gün",
+          "14000"
+        ],
+        [
+          "42.12",
+          "Sertifikalı Eğitim Paketleri (Teorik ve Uygulama İçeren) İçin Günlük (8 saat) Laboratuvar Kullanımı*",
+          "Gün",
+          "14000"
+        ],
+        [
+          "63.03",
+          "Sertifikalı Eğitim Paketleri (Teorik ve Uygulama İçeren) İçin Günlük (8 saat) Laboratuvar Kullanımı*",
+          "Gün",
+          "14000"
+        ],
+        [
+          "11.10",
+          "Sertifikalı Eğitim Paketleri (Teorik ve uygulama İçeren) İçin Günlük (8 saat) Laboratuvar Kullanımı *",
+          "Gün",
+          "14000"
+        ],
+        [
+          "21.06",
+          "Sertifikalı Eğitim Paketleri (Teorik ve uygulama İçeren) İçin Günlük (8 saat) Laboratuvar Kullanımı**",
+          "Gün",
+          "14000"
+        ],
+        [
+          "Kod",
+          "İşlem Tü",
+          "Birim",
+          "Fiyat/ TL"
+        ],
+        [
+          "",
+          "DSC Analizi (25 °C – 600 °C) 3-7 Saat",
+          "Numune",
+          "2025"
+        ],
+        [
+          "35.05",
+          "Sertifikalı Eğitim Paketleri (Teorik ve uygulama İçeren) İçin Günlük (8 saat) Laboratuvar Kullanımı**",
+          "Gün",
+          "14000"
+        ],
+        [
+          "",
+          "DSC Analizi (25 °C – 600 °C) 3 Saat",
+          "Numune",
+          "1470"
+        ],
+        [
+          "32.08",
+          "Sertifikalı Eğitim Paketleri (Teorik ve uygulama İçeren) İçin Günlük (8 saat) Laboratuvar Kullanımı*",
+          "Gün",
+          "14000"
+        ],
+        [
+          "62.02",
+          "DSC Analizi (-150 °C – 600 °C) 1 Saat",
+          "Numune",
+          "1440"
+        ],
+        [
+          "71.07",
+          "Sertifikalı Eğitim Paketleri (Teorik ve Uygulama İçeren) İçin Günlük (8 saat) Laboratuvar Kullanımı*",
+          "Gün",
+          "14000"
+        ],
+        [
+          "",
+          "DSC Analizi (-150 °C – 600 °C) 7-14 Saat",
+          "Numune",
+          "3375"
+        ],
+        [
+          "52.18",
+          "Sertifikalı Eğitim Paketleri (Teorik ve Uygulama İçeren) İçin Günlük (8 saat) Laboratuvar Kullanımı***",
+          "Gün",
+          "14000"
+        ],
+        [
+          "12.16",
+          "Sertifikalı Eğitim Paketi (Teorik ve Uygulama İçeren) İçin Günlük (8 Saat) Laboratuvar Kullanımı*****",
+          "Gün",
+          "14000"
+        ],
+        [
+          "41.25",
+          "Sertifikalı Eğitim Paketleri (Teorik ve uygulama İçeren) İçin Günlük (8 saat) Laboratuvar Kullanımı*",
+          "Gün",
+          "14000"
+        ],
+        [
+          "",
+          "DSC Analizi (-150 °C – 600 °C) 2 Saat",
+          "Numune",
+          "1690"
+        ],
+        [
+          "31.11",
+          "Sertifikalı Eğitim Paketleri (Teorik ve uygulama İçeren) İçin Günlük (8 saat) Laboratuvar Kullanımı*",
+          "Gün",
+          "14000"
+        ],
+        [
+          "",
+          "DSC Analizi (25 °C – 600 °C) 7-14 Saat",
+          "Numune",
+          "4050"
+        ],
+        [
+          "",
+          "DSC Analizi (-150 °C – 600 °C) 3-7 Saat",
+          "Numune",
+          "2565"
+        ],
+        [
+          "31.06",
+          "Rietveld Analizi",
+          "Adet",
+          "10500"
+        ],
+        [
+          "62.01",
+          "DSC Analizi (25 °C – 600 °C) 1 Saat",
+          "Numune",
+          "1000"
+        ],
+        [
+          "43.06",
+          "Sertifikalı Eğitim Paketleri (Teorik ve Uygulama İçeren) İçin Günlük (8 saat) Laboratuvar Kullanımı*",
+          "Gün",
+          "14000"
+        ],
+        [
+          "",
+          "DSC Analizi (25 °C – 600 °C) 2 Saat",
+          "Numune",
+          "1250"
+        ]
+      ],
+      "price_changes": [
+        {
+          "name": "Rietveld Analizi",
+          "old_price": 10500,
+          "new_price": 4079
+        }
+      ],
+      "unresolved": [],
+      "analysis_count": 247
+    }
+  ]
 }

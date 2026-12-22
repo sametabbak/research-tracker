@@ -2,6 +2,15 @@
   "center_id": "gazi_gutmam",
   "events": [
     {
+      "date": "2026-12-22",
+      "type": "changed",
+      "added_rows": [],
+      "removed_rows": [],
+      "price_changes": [],
+      "unresolved": [],
+      "analysis_count": 68
+    },
+    {
       "date": "2026-04-22",
       "type": "new",
       "added_rows": [],

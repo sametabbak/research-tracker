@@ -9,7 +9,7 @@
     "active": true,
     "reference": false,
     "analysis_count": 40,
-    "last_updated": "2026-05-18"
+    "last_updated": "2026-05-25"
   },
   {
     "id": "atauni_daytam",
@@ -21,7 +21,7 @@
     "active": true,
     "reference": false,
     "analysis_count": 133,
-    "last_updated": "2026-05-18"
+    "last_updated": "2026-05-25"
   },
   {
     "id": "bseu_barum",
@@ -38,7 +38,8 @@
     ],
     "last_updated": "2026-05-26",
     "active": true,
-    "reference": false
+    "reference": false,
+    "analysis_count": 138
   },
   {
     "id": "cu_cutam",
@@ -49,8 +50,8 @@
     "pricing_url": "https://cutam.cumhuriyet.edu.tr/16-analiz-fiyatlari",
     "active": true,
     "reference": false,
-    "analysis_count": 64,
-    "last_updated": "2026-05-18"
+    "analysis_count": 57,
+    "last_updated": "2026-05-25"
   },
   {
     "id": "deu_emum",
@@ -74,7 +75,7 @@
     "active": true,
     "reference": false,
     "analysis_count": 69,
-    "last_updated": "2026-05-18"
+    "last_updated": "2026-12-22"
   },
   {
     "id": "eu_taum",
@@ -85,8 +86,8 @@
     "pricing_url": "https://taum.erciyes.edu.tr/tr/analiz-ucretleri",
     "active": true,
     "reference": false,
-    "analysis_count": 23,
-    "last_updated": "2026-05-18"
+    "analysis_count": 75,
+    "last_updated": "2026-12-22"
   },
   {
     "id": "esogu_arum",
@@ -97,8 +98,8 @@
     "pricing_url": "https://arum.ogu.edu.tr/Sayfa/Index/148/analiz-ucretleri/",
     "active": true,
     "reference": false,
-    "analysis_count": 184,
-    "last_updated": "2026-05-18"
+    "analysis_count": 247,
+    "last_updated": "2026-12-22"
   },
   {
     "id": "gaun_ulutem",
@@ -109,8 +110,8 @@
     "pricing_url": "https://ulutem.gaziantep.edu.tr/pages.php?url=ulutem-analiz-ucretleri-61",
     "active": true,
     "reference": false,
-    "analysis_count": 95,
-    "last_updated": "2026-05-18"
+    "analysis_count": 92,
+    "last_updated": "2026-05-25"
   },
   {
     "id": "gazi_gutmam",
@@ -121,8 +122,8 @@
     "pricing_url": "https://tmbil.gazi.edu.tr/view/page/287476/analiz-listesi-ucretlendirme",
     "active": true,
     "reference": false,
-    "analysis_count": 18,
-    "last_updated": "2026-05-18"
+    "analysis_count": 68,
+    "last_updated": "2026-12-22"
   },
   {
     "id": "hacettepe_hunitek",
@@ -133,8 +134,8 @@
     "pricing_url": "https://hunitek.hacettepe.edu.tr/wp-content/uploads/2026/01/2026_hunitek_hizmet-bedelleri.pdf",
     "active": true,
     "reference": false,
-    "analysis_count": 72,
-    "last_updated": "2026-05-18"
+    "analysis_count": 67,
+    "last_updated": "2026-12-22"
   },
   {
     "id": "ikcu_merlab",
@@ -177,7 +178,7 @@
     "active": true,
     "reference": false,
     "analysis_count": 150,
-    "last_updated": "2026-05-18"
+    "last_updated": "2026-12-22"
   },
   {
     "id": "odtu_merlab",
