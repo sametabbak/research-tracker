@@ -1,10 +1,10 @@
 {
   "aku_tuam": {
-    "last_success": "2026-12-23T14:04:05+00:00",
-    "last_attempt": "2026-12-23T14:04:29+00:00",
-    "ok": false,
-    "error": "Siteye bağlanılamadı (zaman aşımı).",
-    "source": "github",
+    "last_success": "2026-12-23T14:09:21+00:00",
+    "last_attempt": "2026-12-23T14:09:21+00:00",
+    "ok": true,
+    "error": null,
+    "source": "mac",
     "changes": {
       "updated": 0,
       "added": 0,
@@ -17,11 +17,11 @@
     "unresolved": []
   },
   "esogu_arum": {
-    "last_success": "2026-12-23T14:04:29+00:00",
-    "last_attempt": "2026-12-23T14:04:29+00:00",
+    "last_success": "2026-12-23T14:09:22+00:00",
+    "last_attempt": "2026-12-23T14:09:22+00:00",
     "ok": true,
     "error": null,
-    "source": "github",
+    "source": "mac",
     "changes": {
       "updated": 0,
       "added": 0,
@@ -34,11 +34,11 @@
     "unresolved": []
   },
   "dpu_iltem": {
-    "last_success": "2026-12-23T14:04:29+00:00",
-    "last_attempt": "2026-12-23T14:04:29+00:00",
+    "last_success": "2026-12-23T14:09:22+00:00",
+    "last_attempt": "2026-12-23T14:09:22+00:00",
     "ok": true,
     "error": null,
-    "source": "github",
+    "source": "mac",
     "changes": {
       "updated": 0,
       "added": 0,
@@ -51,11 +51,11 @@
     "unresolved": []
   },
   "atauni_daytam": {
-    "last_success": "2026-12-23T14:04:30+00:00",
-    "last_attempt": "2026-12-23T14:04:30+00:00",
+    "last_success": "2026-12-23T14:09:22+00:00",
+    "last_attempt": "2026-12-23T14:09:22+00:00",
     "ok": true,
     "error": null,
-    "source": "github",
+    "source": "mac",
     "changes": {
       "updated": 0,
       "added": 0,
@@ -68,11 +68,11 @@
     "unresolved": []
   },
   "eu_taum": {
-    "last_success": "2026-12-23T14:04:30+00:00",
-    "last_attempt": "2026-12-23T14:04:30+00:00",
+    "last_success": "2026-12-23T14:09:22+00:00",
+    "last_attempt": "2026-12-23T14:09:22+00:00",
     "ok": true,
     "error": null,
-    "source": "github",
+    "source": "mac",
     "changes": {
       "updated": 0,
       "added": 0,
@@ -85,11 +85,11 @@
     "unresolved": []
   },
   "cu_cutam": {
-    "last_success": "2026-12-23T14:04:06+00:00",
-    "last_attempt": "2026-12-23T14:04:30+00:00",
-    "ok": false,
-    "error": "Siteye bağlanılamadı (zaman aşımı).",
-    "source": "github",
+    "last_success": "2026-12-23T14:09:22+00:00",
+    "last_attempt": "2026-12-23T14:09:22+00:00",
+    "ok": true,
+    "error": null,
+    "source": "mac",
     "changes": {
       "updated": 0,
       "added": 0,
@@ -102,11 +102,11 @@
     "unresolved": []
   },
   "neu_bitam": {
-    "last_success": "2026-12-23T14:04:30+00:00",
-    "last_attempt": "2026-12-23T14:04:30+00:00",
+    "last_success": "2026-12-23T14:09:22+00:00",
+    "last_attempt": "2026-12-23T14:09:22+00:00",
     "ok": true,
     "error": null,
-    "source": "github",
+    "source": "mac",
     "changes": {
       "updated": 0,
       "added": 0,
@@ -119,11 +119,11 @@
     "unresolved": []
   },
   "gazi_gutmam": {
-    "last_success": "2026-12-23T14:04:30+00:00",
-    "last_attempt": "2026-12-23T14:04:30+00:00",
+    "last_success": "2026-12-23T14:09:22+00:00",
+    "last_attempt": "2026-12-23T14:09:22+00:00",
     "ok": true,
     "error": null,
-    "source": "github",
+    "source": "mac",
     "changes": {
       "updated": 0,
       "added": 0,
@@ -136,11 +136,11 @@
     "unresolved": []
   },
   "hacettepe_hunitek": {
-    "last_success": "2026-12-23T14:04:30+00:00",
-    "last_attempt": "2026-12-23T14:04:30+00:00",
+    "last_success": "2026-12-23T14:09:22+00:00",
+    "last_attempt": "2026-12-23T14:09:22+00:00",
     "ok": true,
     "error": null,
-    "source": "github",
+    "source": "mac",
     "changes": {
       "updated": 0,
       "added": 0,
@@ -153,19 +153,19 @@
     "unresolved": []
   },
   "gaun_ulutem": {
-    "last_success": "2026-12-23T14:04:06+00:00",
-    "last_attempt": "2026-12-23T14:04:30+00:00",
-    "ok": false,
-    "error": "Siteye bağlanılamadı (zaman aşımı).",
-    "source": "github",
+    "last_success": "2026-12-23T14:09:22+00:00",
+    "last_attempt": "2026-12-23T14:09:22+00:00",
+    "ok": true,
+    "error": null,
+    "source": "mac",
     "changes": {
       "updated": 0,
-      "added": 2,
-      "removed": 3
+      "added": 0,
+      "removed": 0
     },
     "matched": [
       89,
-      91
+      93
     ],
     "unresolved": []
   }
