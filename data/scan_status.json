@@ -1,0 +1,172 @@
+{
+  "aku_tuam": {
+    "last_success": "2026-12-23T14:04:05+00:00",
+    "last_attempt": "2026-12-23T14:04:05+00:00",
+    "ok": true,
+    "error": null,
+    "source": "mac",
+    "changes": {
+      "updated": 0,
+      "added": 0,
+      "removed": 0
+    },
+    "matched": [
+      40,
+      40
+    ],
+    "unresolved": []
+  },
+  "esogu_arum": {
+    "last_success": "2026-12-23T14:04:05+00:00",
+    "last_attempt": "2026-12-23T14:04:05+00:00",
+    "ok": true,
+    "error": null,
+    "source": "mac",
+    "changes": {
+      "updated": 0,
+      "added": 0,
+      "removed": 0
+    },
+    "matched": [
+      173,
+      237
+    ],
+    "unresolved": []
+  },
+  "dpu_iltem": {
+    "last_success": "2026-12-23T14:04:06+00:00",
+    "last_attempt": "2026-12-23T14:04:06+00:00",
+    "ok": true,
+    "error": null,
+    "source": "mac",
+    "changes": {
+      "updated": 0,
+      "added": 0,
+      "removed": 0
+    },
+    "matched": [
+      65,
+      69
+    ],
+    "unresolved": []
+  },
+  "atauni_daytam": {
+    "last_success": "2026-12-23T14:04:06+00:00",
+    "last_attempt": "2026-12-23T14:04:06+00:00",
+    "ok": true,
+    "error": null,
+    "source": "mac",
+    "changes": {
+      "updated": 0,
+      "added": 0,
+      "removed": 0
+    },
+    "matched": [
+      116,
+      133
+    ],
+    "unresolved": []
+  },
+  "eu_taum": {
+    "last_success": "2026-12-23T14:04:06+00:00",
+    "last_attempt": "2026-12-23T14:04:06+00:00",
+    "ok": true,
+    "error": null,
+    "source": "mac",
+    "changes": {
+      "updated": 0,
+      "added": 0,
+      "removed": 0
+    },
+    "matched": [
+      65,
+      75
+    ],
+    "unresolved": []
+  },
+  "cu_cutam": {
+    "last_success": "2026-12-23T14:04:06+00:00",
+    "last_attempt": "2026-12-23T14:04:06+00:00",
+    "ok": true,
+    "error": null,
+    "source": "mac",
+    "changes": {
+      "updated": 0,
+      "added": 0,
+      "removed": 0
+    },
+    "matched": [
+      54,
+      57
+    ],
+    "unresolved": []
+  },
+  "neu_bitam": {
+    "last_success": "2026-12-23T14:04:06+00:00",
+    "last_attempt": "2026-12-23T14:04:06+00:00",
+    "ok": true,
+    "error": null,
+    "source": "mac",
+    "changes": {
+      "updated": 0,
+      "added": 0,
+      "removed": 0
+    },
+    "matched": [
+      147,
+      150
+    ],
+    "unresolved": []
+  },
+  "gazi_gutmam": {
+    "last_success": "2026-12-23T14:04:06+00:00",
+    "last_attempt": "2026-12-23T14:04:06+00:00",
+    "ok": true,
+    "error": null,
+    "source": "mac",
+    "changes": {
+      "updated": 0,
+      "added": 0,
+      "removed": 0
+    },
+    "matched": [
+      67,
+      68
+    ],
+    "unresolved": []
+  },
+  "hacettepe_hunitek": {
+    "last_success": "2026-12-23T14:04:06+00:00",
+    "last_attempt": "2026-12-23T14:04:06+00:00",
+    "ok": true,
+    "error": null,
+    "source": "mac",
+    "changes": {
+      "updated": 0,
+      "added": 0,
+      "removed": 0
+    },
+    "matched": [
+      66,
+      67
+    ],
+    "unresolved": []
+  },
+  "gaun_ulutem": {
+    "last_success": "2026-12-23T14:04:06+00:00",
+    "last_attempt": "2026-12-23T14:04:06+00:00",
+    "ok": true,
+    "error": null,
+    "source": "mac",
+    "changes": {
+      "updated": 0,
+      "added": 2,
+      "removed": 3
+    },
+    "matched": [
+      89,
+      91
+    ],
+    "unresolved": []
+  }
+}

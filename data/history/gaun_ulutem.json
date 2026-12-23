@@ -2,6 +2,52 @@
   "center_id": "gaun_ulutem",
   "events": [
     {
+      "date": "2026-12-23",
+      "type": "changed",
+      "added_rows": [
+        [
+          "LC/MS-MS Laboratuvarı",
+          "LC/MS-MS Analizi",
+          "1350 TL/ adet"
+        ],
+        [
+          "Son güncelleme tarihi : 20.10.2026",
+          "Son güncelleme tarihi : 20.10.2026",
+          "Son güncelleme tarihi : 20.10.2026"
+        ],
+        [
+          "LC/MS-MS Laboratuvarı",
+          "LC/MS-MS Analiz Paketi",
+          "3700 TL"
+        ]
+      ],
+      "removed_rows": [
+        [
+          "Elektron Mikroskopi  Laboratuvarı",
+          "FE-SEM EDS Noktasal Analiz",
+          "800 TL / adet"
+        ],
+        [
+          "Son güncelleme tarihi : 01.03.2025",
+          "Son güncelleme tarihi : 01.03.2025",
+          "Son güncelleme tarihi : 01.03.2025"
+        ],
+        [
+          "Elektron Mikroskopi  Laboratuvarı",
+          "FE-SEM EDS Mapping Analiz",
+          "1000 TL / adet"
+        ],
+        [
+          "Kimyasal Analiz Laboratuvarı",
+          "Ultrasonik Banyo",
+          "100 TL / saat"
+        ]
+      ],
+      "price_changes": [],
+      "unresolved": [],
+      "analysis_count": 91
+    },
+    {
       "date": "2026-05-04",
       "type": "changed",
       "added_rows": [

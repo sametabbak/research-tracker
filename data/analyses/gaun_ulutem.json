@@ -1,7 +1,7 @@
 {
   "center_id": "gaun_ulutem",
   "center_name": "GAÜN ULUTEM",
-  "last_updated": "2026-05-25",
+  "last_updated": "2026-12-23",
   "source_url": "https://ulutem.gaziantep.edu.tr/pages.php?url=ulutem-analiz-ucretleri-61",
   "kdv_note": "Fiyatlara KDV dahil değildir.",
   "analyses": [
@@ -13,24 +13,6 @@
       "unit": "saat",
       "notes": "",
       "keyword_group": "SEM (Tarama Elektron Mikroskobu) Görüntüleme Analizleri"
-    },
-    {
-      "name": "FE-SEM EDS Mapping Analiz",
-      "category": "Elektron Mikroskopi  Laboratuvarı",
-      "price": 1000,
-      "currency": "TRY",
-      "unit": "numune",
-      "notes": "",
-      "keyword_group": "SEM-EDX ve EBSD Analizleri"
-    },
-    {
-      "name": "FE-SEM EDS Noktasal Analiz",
-      "category": "Elektron Mikroskopi  Laboratuvarı",
-      "price": 800,
-      "currency": "TRY",
-      "unit": "numune",
-      "notes": "",
-      "keyword_group": "SEM-EDX ve EBSD Analizleri"
     },
     {
       "name": "Asbest Analizi",
@@ -618,15 +600,6 @@
       "keyword_group": "Genel Numune Hazırlama"
     },
     {
-      "name": "Ultrasonik Banyo",
-      "category": "Kimyasal Analiz Laboratuvarı",
-      "price": 100,
-      "currency": "TRY",
-      "unit": "saat",
-      "notes": "",
-      "keyword_group": "Cihaz Kullanımı"
-    },
-    {
       "name": "Çalkalamalı Su Banyosu",
       "category": "Kimyasal Analiz Laboratuvarı",
       "price": 500,
@@ -832,6 +805,24 @@
       "unit": "numune",
       "notes": "",
       "keyword_group": "Kalori, Kömür ve Yanmazlık Testleri"
+    },
+    {
+      "name": "LC/MS-MS Analiz Paketi",
+      "category": "LC/MS-MS Laboratuvarı",
+      "price": 3700,
+      "currency": "TRY",
+      "unit": "numune",
+      "notes": "",
+      "keyword_group": "Kütle Spektrometrisi (LC-MS, GC-MS)"
+    },
+    {
+      "name": "LC/MS-MS Analizi",
+      "category": "LC/MS-MS Laboratuvarı",
+      "price": 1350,
+      "currency": "TRY",
+      "unit": "numune",
+      "notes": "",
+      "keyword_group": "Kütle Spektrometrisi (LC-MS, GC-MS)"
     }
   ]
 }

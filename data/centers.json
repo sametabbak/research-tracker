@@ -9,7 +9,7 @@
     "active": true,
     "reference": false,
     "analysis_count": 40,
-    "last_updated": "2026-05-25"
+    "last_updated": "2026-12-23"
   },
   {
     "id": "atauni_daytam",
@@ -21,7 +21,7 @@
     "active": true,
     "reference": false,
     "analysis_count": 133,
-    "last_updated": "2026-05-25"
+    "last_updated": "2026-12-23"
   },
   {
     "id": "bseu_barum",
@@ -51,7 +51,7 @@
     "active": true,
     "reference": false,
     "analysis_count": 57,
-    "last_updated": "2026-05-25"
+    "last_updated": "2026-12-23"
   },
   {
     "id": "deu_emum",
@@ -75,7 +75,7 @@
     "active": true,
     "reference": false,
     "analysis_count": 69,
-    "last_updated": "2026-12-22"
+    "last_updated": "2026-12-23"
   },
   {
     "id": "eu_taum",
@@ -87,7 +87,7 @@
     "active": true,
     "reference": false,
     "analysis_count": 75,
-    "last_updated": "2026-12-22"
+    "last_updated": "2026-12-23"
   },
   {
     "id": "esogu_arum",
@@ -98,8 +98,8 @@
     "pricing_url": "https://arum.ogu.edu.tr/Sayfa/Index/148/analiz-ucretleri/",
     "active": true,
     "reference": false,
-    "analysis_count": 247,
-    "last_updated": "2026-12-22"
+    "analysis_count": 237,
+    "last_updated": "2026-12-23"
   },
   {
     "id": "gaun_ulutem",
@@ -110,8 +110,8 @@
     "pricing_url": "https://ulutem.gaziantep.edu.tr/pages.php?url=ulutem-analiz-ucretleri-61",
     "active": true,
     "reference": false,
-    "analysis_count": 92,
-    "last_updated": "2026-05-25"
+    "analysis_count": 91,
+    "last_updated": "2026-12-23"
   },
   {
     "id": "gazi_gutmam",
@@ -123,7 +123,7 @@
     "active": true,
     "reference": false,
     "analysis_count": 68,
-    "last_updated": "2026-12-22"
+    "last_updated": "2026-12-23"
   },
   {
     "id": "hacettepe_hunitek",
@@ -135,7 +135,7 @@
     "active": true,
     "reference": false,
     "analysis_count": 67,
-    "last_updated": "2026-12-22"
+    "last_updated": "2026-12-23"
   },
   {
     "id": "ikcu_merlab",
@@ -148,7 +148,7 @@
     "active": true,
     "reference": false,
     "analysis_count": 130,
-    "last_updated": "2026-05-26"
+    "last_updated": "2026-12-22"
   },
   {
     "id": "mcbu_defam",
@@ -178,7 +178,7 @@
     "active": true,
     "reference": false,
     "analysis_count": 150,
-    "last_updated": "2026-12-22"
+    "last_updated": "2026-12-23"
   },
   {
     "id": "odtu_merlab",
