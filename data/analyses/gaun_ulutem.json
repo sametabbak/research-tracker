@@ -15,6 +15,24 @@
       "keyword_group": "SEM (Tarama Elektron Mikroskobu) Görüntüleme Analizleri"
     },
     {
+      "name": "FE-SEM EDS Mapping Analiz",
+      "category": "Elektron Mikroskopi  Laboratuvarı",
+      "price": 1000,
+      "currency": "TRY",
+      "unit": "numune",
+      "notes": "",
+      "keyword_group": "SEM-EDX ve EBSD Analizleri"
+    },
+    {
+      "name": "FE-SEM EDS Noktasal Analiz",
+      "category": "Elektron Mikroskopi  Laboratuvarı",
+      "price": 800,
+      "currency": "TRY",
+      "unit": "numune",
+      "notes": "",
+      "keyword_group": "SEM-EDX ve EBSD Analizleri"
+    },
+    {
       "name": "Asbest Analizi",
       "category": "Elektron Mikroskopi  Laboratuvarı",
       "price": 7200,
