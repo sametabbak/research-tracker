@@ -14,6 +14,8 @@ This fetcher:
    standard json_exporter can process without modification.
 """
 
+from __future__ import annotations
+
 import re
 from datetime import datetime
 from urllib.parse import urljoin
@@ -21,7 +23,7 @@ from urllib.parse import urljoin
 import requests
 from bs4 import BeautifulSoup
 
-from fetchers.html_then_pdf import _download_pdf, _extract_pdf
+from fetchers.html_then_pdf import is_pdf_url, _download_pdf, _extract_pdf
 
 HEADERS = {
     "User-Agent": (
@@ -49,7 +51,7 @@ PDF_KEYWORDS = ["daytam", "analiz", "ucret", "fiyat", "liste", "hizmet"]
 def _find_pdf_on_page(page_url: str) -> str | None:
     """Try to find the PDF link on the pricing page."""
     try:
-        r = requests.get(page_url, headers=HEADERS, timeout=20, allow_redirects=True)
+        r = requests.get(page_url, headers=HEADERS, timeout=(10, 20), allow_redirects=True)
         r.raise_for_status()
         soup = BeautifulSoup(r.text, "html.parser")
         for a in soup.find_all("a", href=True):
@@ -146,7 +148,7 @@ def fetch(center: dict) -> dict:
     fallback  = center.get("fallback_pdf_url")
 
     print(f"  [DAYTAM] PDF aranıyor: {page_url}")
-    pdf_url = _find_pdf_on_page(page_url)
+    pdf_url = page_url if is_pdf_url(page_url) else _find_pdf_on_page(page_url)
 
     if not pdf_url:
         if fallback:

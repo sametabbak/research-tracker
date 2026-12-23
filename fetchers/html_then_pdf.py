@@ -9,9 +9,11 @@ falls back to `fallback_pdf_url` in the center config.
 Update `fallback_pdf_url` manually each year when the PDF URL changes.
 """
 
+from __future__ import annotations
+
 import io
 import time
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 import requests
 import pdfplumber
 from bs4 import BeautifulSoup
@@ -37,8 +39,8 @@ PDF_HEADERS = {
 
 MAX_RETRIES   = 3
 RETRY_BACKOFF = 2
-TIMEOUT_HTML  = 25
-TIMEOUT_PDF   = 45
+TIMEOUT_HTML  = (10, 25)   # (connect, read) seconds
+TIMEOUT_PDF   = (10, 45)
 
 SCANNED_PDF_CHARS_THRESHOLD = 50
 
@@ -55,28 +57,23 @@ def fetch(center: dict) -> dict:
     pattern          = center.get("pdf_link_pattern", "")
     fallback_pdf_url = center.get("fallback_pdf_url")
 
-    pdf_url = None
+    pdf_url = page_url if is_pdf_url(page_url) else None
 
-    # Step 1 — try to load the HTML page
+    # Step 1 — find the PDF on the HTML page, unless the link already is a PDF
     try:
-        html = _get_with_retry(page_url, TIMEOUT_HTML)
-        soup = BeautifulSoup(html, "html.parser")
-        pdf_url = _find_pdf_link(soup, page_url, pattern)
-
-        if pdf_url:
-            print(f"  [{center['id']}] PDF linki bulundu: {pdf_url}")
-        else:
-            print(f"  [{center['id']}] Sayfada PDF linki bulunamadı.")
-
+        if not pdf_url:
+            html = _get_with_retry(page_url, TIMEOUT_HTML)
+            soup = BeautifulSoup(html, "html.parser")
+            pdf_url = _find_pdf_link(soup, page_url, pattern)
+            print(f"  [{center['id']}] PDF linki: {pdf_url or 'sayfada bulunamadı'}")
     except Exception as e:
-        if fallback_pdf_url:
-            print(
-                f"  ⚠️  [{center['id']}] HTML sayfası erişilemez ({e.__class__.__name__}). "
-                f"Yedek PDF URL kullanılıyor: {fallback_pdf_url}"
-            )
-            pdf_url = fallback_pdf_url
-        else:
+        if not fallback_pdf_url:
             raise
+        print(
+            f"  ⚠️  [{center['id']}] HTML sayfası erişilemez ({e.__class__.__name__}). "
+            f"Yedek PDF URL kullanılıyor: {fallback_pdf_url}"
+        )
+        pdf_url = fallback_pdf_url
 
     # Step 2 — if HTML loaded but no PDF link found, try fallback
     if not pdf_url:
@@ -112,6 +109,10 @@ def fetch(center: dict) -> dict:
         "raw_text":       raw_text,
         "is_scanned_pdf": is_scanned,
     }
+
+
+def is_pdf_url(url: str) -> bool:
+    return urlparse(url).path.lower().endswith(".pdf")
 
 
 # ── HTTP helpers ──────────────────────────────────────────────────────────────

@@ -19,7 +19,7 @@ HEADERS = {
 
 MAX_RETRIES = 3
 RETRY_BACKOFF = 2
-TIMEOUT = 25
+TIMEOUT = (10, 25)
 
 def _get_with_retry(url: str) -> str:
     session = requests.Session()

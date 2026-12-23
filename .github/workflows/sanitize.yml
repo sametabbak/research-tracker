@@ -1,12 +1,8 @@
 name: Sanitize Analysis Names
 
 on:
-  # Runs automatically after the tracker workflow completes
-  workflow_run:
-    workflows: ["Research Center Price Tracker"]
-    types: [completed]
-
-  # Also runnable manually from the Actions tab
+  # The tracker sanitizes staging itself. This one edits main directly, so it
+  # only runs by hand.
   workflow_dispatch:
 
 permissions:
@@ -15,11 +11,6 @@ permissions:
 jobs:
   sanitize:
     runs-on: ubuntu-latest
-
-    # Only run if the tracker succeeded (skip if tracker itself failed)
-    if: >
-      github.event_name == 'workflow_dispatch' ||
-      github.event.workflow_run.conclusion == 'success'
 
     steps:
       - name: Checkout repo

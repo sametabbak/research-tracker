@@ -1,4 +1,5 @@
 name: Merge Staging to Main
+run-name: "Yayın: ${{ inputs.center || 'tümü' }} ${{ inputs.request_id }}"
 
 on:
   workflow_dispatch:
@@ -6,7 +7,15 @@ on:
       message:
         description: 'Onay notu (isteğe bağlı)'
         required: false
-        default: 'chore: review panelinden onaylandı'
+        default: 'İnceleme panelinden onaylandı'
+      center:
+        description: 'Yalnızca bu merkezi yayınla (ID). Boş = tümü'
+        required: false
+        default: ''
+      request_id:
+        description: 'Panel tarafından doldurulur'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -14,29 +23,20 @@ permissions:
 jobs:
   merge:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout main
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           ref: main
           fetch-depth: 0
-
       - name: Configure git
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-
-      - name: Merge staging → main
-        run: |
-          git fetch origin staging
-
-          # Merge staging into main.
-          # --strategy-option=theirs: when there are conflicts in data files,
-          # staging always wins (it has the reviewed, approved content).
-          git merge origin/staging --no-edit \
-            --strategy-option=theirs \
-            -m "${{ github.event.inputs.message }}"
-
-          git push origin main
-          echo "✅ staging başarıyla main'e merge edildi."
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Publish
+        env:
+          CENTER: ${{ inputs.center }}
+          PUBLISH_NOTE: ${{ inputs.message }}
+        run: python staging_ops.py publish "$CENTER"

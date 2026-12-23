@@ -33,7 +33,7 @@ HEADERS = {
 
 MAX_RETRIES   = 3
 RETRY_BACKOFF = 2   # seconds; doubles each attempt
-TIMEOUT       = 25  # seconds per request
+TIMEOUT       = (10, 25)  # (connect, read) seconds per request
 
 # Phrases that indicate we got a maintenance/error page instead of real content
 ERROR_PHRASES = [
@@ -100,9 +100,11 @@ def _get_with_retry(url: str) -> str:
 
 
 def _check_for_error_page(html: str, url: str) -> None:
+    if "<table" in html.lower():
+        return
     snippet = html[:2000].lower()
     for phrase in ERROR_PHRASES:
-        if phrase in snippet and "<table" not in html[:5000].lower():
+        if phrase in snippet:
             raise ValueError(
                 f"Possible error/maintenance page at {url} (found '{phrase}' near top)"
             )

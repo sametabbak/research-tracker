@@ -4,6 +4,8 @@ Compares a newly fetched result against the stored snapshot.
 Reports what changed: new rows, removed rows, modified prices.
 """
 
+from __future__ import annotations
+
 import json
 import hashlib
 from pathlib import Path

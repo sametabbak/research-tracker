@@ -20,7 +20,7 @@ def notify(center: dict, diff_report: dict) -> None:
         return
 
     # status == "changed"
-    lines = [f"⚠️  CHANGE DETECTED — {center['name']} ({center['city']})"]
+    lines = [f"⚠️  CHANGE DETECTED — {center['name']} ({center.get('city', '')})"]
 
     if diff_report["pdf_url_changed"]:
         lines.append("  📄 PDF URL changed — new price list file uploaded")

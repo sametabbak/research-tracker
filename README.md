@@ -15,6 +15,7 @@ analizbul-data/
   ├── diff_engine.py              ← Anlık görüntü karşılaştırma
   ├── price_merge.py              ← Fiyat değişikliklerini listeye işler
   ├── notifier.py                 ← Değişiklik bildirimleri
+  ├── staging_ops.py              ← Tarama ve yayınlama (staging / main dallarına yazan tek yer)
   ├── requirements.txt
   │
   ├── config/
@@ -25,6 +26,9 @@ analizbul-data/
   │   ├── html_then_pdf.py        ← Dinamik PDF bağlantı + PDF okuyucu (AKÜ TUAM)
   │   └── manual.py              ← Manuel güncelleme hatırlatıcısı
   │
+  ├── araclar/
+  │   └── fiyat-tara.command      ← Mac'ten tarama (çift tıklanır)
+  │
   ├── snapshots/                  ← Son bilinen sayfa durumları (otomatik güncellenir)
   │   ├── aku_tuam.json
   │   ├── esogu_arum.json
@@ -32,6 +36,7 @@ analizbul-data/
   │
   └── data/                       ← 📱 Mobil uygulama bu klasörü okur
       ├── centers.json            ← Tüm merkez listesi
+      ├── scan_status.json        ← Her merkezin son tarama sonucu (panel gösterir)
       ├── analyses/
       │   ├── aku_tuam.json       ← AKÜ TUAM fiyat listesi
       │   ├── esogu_arum.json     ← ESOGÜ ARUM fiyat listesi
@@ -47,7 +52,7 @@ analizbul-data/
 ## Tracker Nasıl Çalışır?
 
 ```
-GitHub Actions tetikleyicisi (Aralık–Şubat ve Mayıs–Temmuz, her Pazartesi)
+GitHub Actions (Aralık–Şubat ve Mayıs–Temmuz, her Pazartesi) veya paneldeki "Tara" düğmesi
     ↓
 tracker.py çalışır
     ↓
@@ -63,8 +68,14 @@ git commit + push → staging (inceleme panelinden onaylanır)
 
 `data/analyses/*.json` listeleri esas kabul edilir: panelde düzenlenen adlar, kategoriler,
 gruplar ve elle eklenen analizler korunur. Güvenle eşleştirilemeyen değişiklikler
-tahmin edilmez; Actions çalıştırma sayfasında **"elle kontrol edin"** uyarısı olarak
+tahmin edilmez; panelin Değişiklikler sekmesinde **"elle kontrol edin"** uyarısı olarak
 gösterilir. Bir merkezin sitesi açılmazsa diğer merkezler etkilenmez.
+
+Karşılaştırma grubu sırayla şuradan önerilir: aynı adlı analiz → aynı merkez ve kategorideki
+diğer analizler → `auto_categorizer.py` kuralları. Yalnızca paneldeki grup listesinde
+(`data/keywords.json`) olan gruplar atanır. Panelde adı değiştirilen veya birleştirilen gruplar
+`config/group_renames.json` ile izlenir. Değişiklikler sekmesinde ad, fiyat, kategori, birim, not
+ve grup yayınlamadan önce düzeltilebilir.
 
 ---
 
@@ -78,8 +89,14 @@ pip install -r requirements.txt
 # Tüm aktif merkezleri çalıştır
 python tracker.py
 
-# Tek merkez
-python tracker.py aku_tuam
+# Belirli merkezler
+python tracker.py aku_tuam eu_taum
+
+# Tara ve sonucu staging'e gönder (--failed: yalnızca son taramada okunamayanlar)
+python staging_ops.py scan aku_tuam
+
+# Yalnızca bir merkezi yayınla (staging → main); diğerleri beklemede kalır
+python staging_ops.py publish aku_tuam
 
 # Testler
 python -m unittest discover tests
@@ -89,7 +106,8 @@ python -m unittest discover tests
 
 ## Yeni Merkez Eklemek
 
-`config/centers.json` dosyasına yeni bir giriş ekleyin:
+Panelde **Merkezler → + Yeni Merkez** ile ekleyin, sonra **Tara** deyin. Sayfanın yapısı özel
+ayar istiyorsa `config/centers.json` içindeki girişi düzenleyin (ad ve linkler panelden gelir):
 
 ```json
 {
@@ -101,12 +119,19 @@ python -m unittest discover tests
   "pricing_url": "https://merkez.edu.tr/fiyatlar/",
   "fetch_method": "html_table",
   "selector":    ".content table",
-  "check_months": [12, 1, 2, 5, 6, 7],
   "active":      true
 }
 ```
 
 Desteklenen `fetch_method` değerleri: `html_table`, `html_then_pdf`, `manual`
+
+---
+
+## GitHub'dan Açılmayan Siteler
+
+Bazı üniversite siteleri yurt dışındaki GitHub sunucularını engelliyor. Bu merkezler için
+Mac'te `araclar/fiyat-tara.command` dosyasına çift tıklayın: siteleri Mac'ten okur ve sonucu
+staging'e yazar. Onay yine panelden verilir. Mac'te GitHub'a giriş yapılmış olmalıdır.
 
 ---
 

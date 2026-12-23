@@ -26,7 +26,7 @@ HEADERS = {
 
 MAX_RETRIES = 3
 RETRY_BACKOFF = 2
-TIMEOUT = 25
+TIMEOUT = (10, 25)
 
 def _get_with_retry(url: str, is_pdf=False):
     session = requests.Session()
@@ -60,7 +60,7 @@ def fetch(center: dict) -> dict:
         raise ImportError("⚠️ HATA: 'pip install pdfplumber' kurmanız gerekli.")
 
     main_url = center.get("url", "https://hunitek.hacettepe.edu.tr/")
-    pdf_url = "https://hunitek.hacettepe.edu.tr/wp-content/uploads/2026/01/2026_hunitek_hizmet-bedelleri.pdf"
+    pdf_url = center["pricing_url"]
     
     try:
         html = _get_with_retry(main_url)

@@ -5,8 +5,14 @@ Assigns a keyword_group to every analysis entry in data/analyses/*.json
 that does not already have one.
 
 Key design decisions:
-  - Keyword matching only. Fuzzy matching removed entirely — it caused
-    generic short names to contaminate specific technical groups.
+  - No fuzzy matching — it caused generic short names to contaminate specific
+    technical groups. In this order:
+      1. the group of the same analysis name in another list
+      2. the group shared by ALL other analyses of that center + category
+      3. the keyword rules below
+  - Only groups that exist in keywords.json are assigned. Groups renamed or
+    merged in the panel are followed through config/group_renames.json, so new
+    analyses never bring an old group name back (the app compares by exact name).
   - Once an analysis has a keyword_group (set by this script or by a human
     in the review panel), it is never overwritten.
   - The Diğer fallback group is no longer written to keyword_group; those
@@ -15,12 +21,18 @@ Key design decisions:
     triggers). It no longer stores lists of analysis names.
 """
 
+from __future__ import annotations
+
 import json
 import re
 import glob
+from collections import defaultdict
 from pathlib import Path
 
+from price_merge import name_key
+
 KEYWORDS_FILE  = Path("data/keywords.json")
+RENAMES_FILE   = Path("config/group_renames.json")
 ANALYSES_GLOB  = "data/analyses/*.json"
 
 
@@ -278,11 +290,47 @@ def find_group(name: str) -> str | None:
     Return the first matching group for an analysis name, or None.
     No fuzzy matching — keyword matching only.
     """
-    name_lower = name.lower()
+    # "DİFERANSİYEL" needs Turkish lowercasing, "SCANNING" the English one
+    variants = {name.replace("İ", "i").replace("I", "ı").lower(),
+                name.replace("İ", "i").lower()}
     for group, keywords in CATEGORY_KEYWORDS.items():
-        if any(kw_matches(kw, name_lower) for kw in keywords):
+        if any(kw_matches(kw, text) for kw in keywords for text in variants):
             return group
     return None
+
+
+def current_group(group: str | None, groups: dict, renames: dict) -> str | None:
+    """Follow renames to a group that exists today, else None."""
+    seen = set()
+    while group and group not in groups and group not in seen:
+        seen.add(group)
+        group = renames.get(group)
+    return group if group in groups else None
+
+
+class Suggester:
+    """Learns from the analyses that already have a (current) group."""
+
+    def __init__(self, lists: dict[str, list[dict]], groups: dict, renames: dict):
+        self.groups, self.renames = groups, renames
+        self.by_name     = defaultdict(set)
+        self.by_category = defaultdict(list)
+        for center, analyses in lists.items():
+            for a in analyses:
+                group = current_group(a.get("keyword_group"), groups, renames)
+                if group:
+                    self.by_name[name_key(a["name"])].add(group)
+                    self.by_category[center, name_key(a.get("category", ""))].append(group)
+
+    def suggest(self, center: str, entry: dict) -> str | None:
+        same_name = self.by_name.get(name_key(entry["name"]), set())
+        if len(same_name) == 1:
+            return next(iter(same_name))
+        category = name_key(entry.get("category", ""))
+        peers    = self.by_category.get((center, category), []) if category else []
+        if len(peers) >= 2 and len(set(peers)) == 1:
+            return peers[0]
+        return current_group(find_group(entry["name"]), self.groups, self.renames)
 
 
 # ── Main ──────────────────────────────────────────────────────────────────────
@@ -292,9 +340,12 @@ def auto_categorize() -> None:
     total_skipped  = 0
     total_no_match = 0
 
-    for path_str in sorted(glob.glob(ANALYSES_GLOB)):
-        path = Path(path_str)
-        data = load_json(path)
+    files     = {Path(p): load_json(Path(p)) for p in sorted(glob.glob(ANALYSES_GLOB))}
+    renames   = load_json(RENAMES_FILE) if RENAMES_FILE.exists() else {}
+    suggester = Suggester({p.stem: d.get("analyses", []) for p, d in files.items()},
+                          load_json(KEYWORDS_FILE), renames)
+
+    for path, data in files.items():
         analyses = data.get("analyses", [])
         changed = 0
 
@@ -308,7 +359,7 @@ def auto_categorize() -> None:
                 total_skipped += 1
                 continue
 
-            group = find_group(name)
+            group = suggester.suggest(path.stem, entry)
             if group:
                 entry["keyword_group"] = group
                 changed += 1

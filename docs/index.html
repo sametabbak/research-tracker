@@ -181,6 +181,12 @@ tr.r-qa input:focus{outline:2px solid var(--p);border-color:transparent;}
 .hidden{display:none!important;}
 .p-old{text-decoration:line-through;color:var(--muted);font-size:11px;margin-right:3px;}
 .p-new{color:var(--chg);font-weight:600;}
+/* Scan */
+.scan-bar{margin:12px 22px 0;display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;}
+.scan-bar>div{flex:1;min-width:220px;}
+.scan-bar .spin{width:16px;height:16px;border-width:2px;vertical-align:-3px;margin-right:6px;}
+.scan-st{font-size:11px;color:var(--muted);line-height:1.45;}
+.scan-st.bad{color:var(--del);}
 </style>
 </head>
 <body>
@@ -188,20 +194,23 @@ tr.r-qa input:focus{outline:2px solid var(--p);border-color:transparent;}
 <!-- HEADER -->
 <div class="hdr">
   <div>
-    <h1>🔬 Analiz Bul — İnceleme Paneli <span style="font-size:11px;font-weight:400;color:var(--muted);border:1px solid var(--border);border-radius:10px;padding:1px 8px;background:var(--bg);margin-left:4px;">v2025.05b</span></h1>
+    <h1>🔬 Analiz Bul — İnceleme Paneli <span id="panelVer" style="font-size:11px;font-weight:400;color:var(--muted);border:1px solid var(--border);border-radius:10px;padding:1px 8px;background:var(--bg);margin-left:4px;"></span></h1>
     <div class="hdr-meta" id="hdrMeta">Yükleniyor...</div>
     <div id="driftBadge" style="font-size:11px;margin-top:2px;display:none;"></div>
   </div>
   <div class="hdr-right">
     <div class="tok bad" id="tokBadge" onclick="openTokModal(null)">🔑 Token gir</div>
-    <button class="btn btn-sec" onclick="diagnoseToken()" title="Token ve yetki teşhisi" style="background:#fef3c7;border-color:#fcd34d;">🩺 Teşhis</button>
+    <button class="btn btn-sec" onclick="diagnoseToken()" title="Token ve yetki teşhisi" style="background:#fef3c7;color:#92400e;">🩺 Teşhis</button>
     <button class="btn btn-sec" id="undoBtn" onclick="undoAction()" disabled title="Son eylemi geri al (Ctrl+Z)">↩ Geri Al</button>
+    <button class="btn btn-sec" id="scanAllBtn" onclick="startScan([])" title="Aktif merkezlerin sitelerini okuyup yeni fiyatları getirir">🔄 Yeni Fiyatları Tara</button>
     <button class="btn btn-sec" onclick="safeReload()">↻ Yenile</button>
     <button class="btn btn-sec" onclick="showModal('bkpOv')">💾 Yedek</button>
     <button class="btn btn-sec" id="tekrarBtn" onclick="showDupes()">🔍 Tekrarlar</button>
     <button class="btn btn-ok" id="apvBtn" onclick="approve()" disabled>✓ Onayla ve Yayınla</button>
   </div>
 </div>
+
+<div id="scanBar"></div>
 
 <!-- SUMMARY CARDS -->
 <div class="sum">
@@ -232,6 +241,7 @@ tr.r-qa input:focus{outline:2px solid var(--p);border-color:transparent;}
       <button class="fb fb-chg" id="fb-chg" onclick="setFilter('changed')">Fiyat Değişti</button>
       <button class="fb" id="fb-rej" onclick="setFilter('rejected')" style="border-color:#a855f7;color:#7e22ce;">✕ Reddedilenler</button>
     </div>
+    <div id="scanNotes"></div>
     <div id="changesContent"><div class="loader"><div class="spin"></div></div></div>
   </div>
   <div id="tab-catalog" class="hidden">
@@ -259,7 +269,7 @@ tr.r-qa input:focus{outline:2px solid var(--p);border-color:transparent;}
   <div id="tab-centers" class="hidden">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
       <h3 style="margin:0">🏢 Merkezler</h3>
-      <button class="btn btn-p" onclick="showModal('ctrOv')">+ Yeni Merkez</button>
+      <button class="btn btn-p" onclick="openAddCtrModal()">+ Yeni Merkez</button>
     </div>
     <div id="centersContent"></div>
   </div>
@@ -299,7 +309,7 @@ tr.r-qa input:focus{outline:2px solid var(--p);border-color:transparent;}
     <div class="fld"><label>Kategori</label><input id="addCat" list="catDl" placeholder="Örn: A-) MİKROYAPI ANALİZLER"></div>
     <div class="fld"><label>Karşılaştırma Grubu</label><input id="addKwg" list="kwDl" placeholder="Otomatik belirlenecek..."></div>
     <div class="fld-row">
-      <div class="fld"><label>Fiyat *</label><input type="number" id="addPrice" placeholder="1500" min="0" step="0.01"></div>
+      <div class="fld"><label>Fiyat *</label><input type="text" inputmode="decimal" id="addPrice" placeholder="1500"></div>
       
       <div class="fld"><label>Birim</label><input id="addUnit" list="unitDl" value="numune"></div>
     </div>
@@ -358,7 +368,7 @@ tr.r-qa input:focus{outline:2px solid var(--p);border-color:transparent;}
     <div class="fld"><label>Kaynak</label><div id="dupSrc" style="font-weight:600;padding:6px 0;font-size:13px;"></div></div>
     <div class="fld"><label>Hedef Merkez</label><select id="dupCtr"></select></div>
     <div class="fld-row">
-      <div class="fld"><label>Fiyat (boş=aynı)</label><input type="number" id="dupPrice" placeholder="Opsiyonel" min="0" step="0.01"></div>
+      <div class="fld"><label>Fiyat (boş=aynı)</label><input type="text" inputmode="decimal" id="dupPrice" placeholder="Opsiyonel"></div>
       
     </div>
     <div class="m-btns">
@@ -396,12 +406,15 @@ tr.r-qa input:focus{outline:2px solid var(--p);border-color:transparent;}
     <div class="fld"><label>Üniversite</label><input id="acUni" placeholder="Afyon Kocatepe Üniversitesi"></div>
     <div class="fld-row">
       <div class="fld"><label>Şehir</label><input id="acCity" placeholder="Afyonkarahisar"></div>
-      <div class="fld"><label>Fetch Yöntemi</label><select id="acMethod"><option value="manual">manual</option><option value="html_table">html_table</option><option value="html_then_pdf">html_then_pdf</option></select></div>
+      <div class="fld"><label>Fiyatlar nasıl okunsun?</label><select id="acMethod">
+        <option value="auto">Otomatik (linke göre seç)</option>
+        <option value="html_table">Sayfadaki tablodan</option>
+        <option value="html_then_pdf">Sayfadaki PDF'ten / PDF linkinden</option>
+        <option value="manual">Okunmasın, elle gireceğim</option></select></div>
     </div>
     <div class="fld"><label>Web Sitesi</label><input id="acUrl" type="url" placeholder="https://tuam.aku.edu.tr"></div>
     <div class="fld"><label>Fiyat Listesi URL</label><input id="acPurl" type="url" placeholder="https://tuam.aku.edu.tr/analiz-ucretleri"></div>
-    <div class="fld"><label>Kontrol Ayları</label><input id="acMonths" value="1,6,12"></div>
-    <div class="info-box" style="margin-top:10px;font-size:12px;">Merkez hemen staging'e kaydedilir.</div>
+    <div class="info-box" style="margin-top:10px;font-size:12px;">Merkez staging'e kaydedilir. Uygulamada görünmesi için sonra “✓ Bu Merkezi Yayınla” deyin.</div>
     <div id="acErr" style="color:var(--del);font-size:12px;margin-top:5px;display:none;"></div>
     <div class="m-btns">
       <button class="btn btn-p" onclick="submitCtr()">Kaydet</button>
@@ -434,7 +447,7 @@ tr.r-qa input:focus{outline:2px solid var(--p);border-color:transparent;}
 
 <script>
 /* ═══ CONFIG ════════════════════════════════════════════════════════════════ */
-var PANEL_VERSION='2026.07';
+var PANEL_VERSION='v2026.12';
 var REPO='sametabbak/research-tracker',STAGING='staging',MAIN='main';
 var SYM={TRY:'₺',USD:'$',EUR:'€'};
 var NOTES=[
@@ -451,8 +464,12 @@ var NOTES=[
 /* ═══ STATE ═════════════════════════════════════════════════════════════════ */
 var tok='',tokCb=null;
 var centers=[],sMap={},mMap={},ovMap={};  /* staging/main/override maps */
-var kwGrps={},kwSha=null,rKW={};          /* keyword groups + reverse index */
-var ctxSha=null,cfgCtxSha=null;                           /* centers.json sha */
+var kwGrps={},rKW={};                     /* keyword groups + reverse index */
+var mainCtr=null,cfgMap=null;              /* published centers, tracker config (by id) */
+var pidOrig={};                            /* _pid → row as saved on staging, before edits in the panel */
+var renames={};                            /* config/group_renames.json: old group name → new name */
+var scanSt={},scanJob=null;                /* data/scan_status.json, scan in progress */
+var POLL_MS=5000;
 var cats=[],allCats=[];                    /* kw group names, center-internal cats */
 var stagOk=false,chgFilter='all';
 var colState={},sortCfg={},selRows={};
@@ -481,7 +498,7 @@ function openTokModal(cb){
 function saveTok(){
   var v=document.getElementById('tokInp').value.trim();
   if(!v){var i=document.getElementById('tokInp');i.style.borderColor='var(--del)';setTimeout(function(){i.style.borderColor='';},1800);return;}
-  tok=v;sessionStorage.setItem('gh_tok',tok);updTokBadge();hideModal('tokOv');
+  tok=v;sessionStorage.setItem('gh_tok',tok);updTokBadge();hideModal('tokOv');document.getElementById('tokBanner').style.display='none';
   if(tokCb){var cb=tokCb;tokCb=null;cb();}
 }
 function updTokBadge(){
@@ -498,64 +515,117 @@ async function rawRead(branch,path){
   var r=await fetch('https://raw.githubusercontent.com/'+REPO+'/'+branch+'/'+path+'?t='+Date.now());
   return r.ok?r.json():null;
 }
+function decodeFile(d){
+  var bin=atob(d.content.replace(/\n/g,''));
+  var b=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);
+  return{content:JSON.parse(new TextDecoder('utf-8').decode(b)),sha:d.sha};
+}
 async function apiRead(branch,path){
   var r=await fetch('https://api.github.com/repos/'+REPO+'/contents/'+path+'?ref='+branch,
     {headers:gh(),cache:'no-store'});
   if(!r.ok)return null;
-  var d=await r.json();
-  try{
-    var bin=atob(d.content.replace(/\n/g,''));
-    var b=new Uint8Array(bin.length);
-    for(var i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);
-    return{content:JSON.parse(new TextDecoder('utf-8').decode(b)),sha:d.sha};
-  }catch(e){return null;}
+  try{return decodeFile(await r.json());}catch(e){return null;}
 }
+/* Like apiRead(STAGING), but null means "file does not exist"; every other problem throws */
+async function apiFetch(path){
+  var r=await fetch('https://api.github.com/repos/'+REPO+'/contents/'+path+'?ref='+STAGING,
+    {headers:gh(),cache:'no-store'});
+  if(r.status===404)return null;
+  if(!r.ok)throw new Error(path+' okunamadı (HTTP '+r.status+').');
+  return decodeFile(await r.json());
+}
+/* _pid and _isOv exist only in the panel and must never be saved */
+function toJSON(content){
+  return JSON.stringify(content,function(k,v){return k==='_pid'||k==='_isOv'?undefined:v;},2);
+}
+function copyClean(content){return JSON.parse(toJSON(content));}
 async function apiWrite(path,content,sha,msg){
   if(!tok)throw new Error('Token gerekli.');
-  var body={message:msg,branch:STAGING,content:btoa(unescape(encodeURIComponent(JSON.stringify(content,null,2))))};
+  var body={message:msg,branch:STAGING,content:btoa(unescape(encodeURIComponent(toJSON(content))))};
   if(sha)body.sha=sha;
   var r=await fetch('https://api.github.com/repos/'+REPO+'/contents/'+path,
     {method:'PUT',headers:Object.assign({},gh(),{'Content-Type':'application/json'}),body:JSON.stringify(body)});
-  if(!r.ok){var e=await r.json().catch(function(){return{};});throw new Error(e.message||'HTTP '+r.status);}
+  if(!r.ok){var e=await r.json().catch(function(){return{};});var x=new Error(e.message||'HTTP '+r.status);x.status=r.status;throw x;}
   return r.json();
 }
-async function triggerMerge(note){
-  if(!tok)throw new Error('Token gerekli.');
-  /* Primary: workflow_dispatch (uses --strategy-option=theirs from yml) */
-  try{
-    var r=await fetch('https://api.github.com/repos/'+REPO+'/actions/workflows/merge-staging.yml/dispatches',
-      {method:'POST',headers:Object.assign({},gh(),{'Content-Type':'application/json'}),
-       body:JSON.stringify({ref:'main',inputs:{message:note||'chore: panel onayı'}})});
-    if(r.status===204){console.log('[triggerMerge] workflow dispatch OK');return;}
-    var e=await r.json().catch(function(){return{};});
-    var msg=e.message||'HTTP '+r.status;
-    /* If 403/404, the token likely lacks workflow scope — try direct merge fallback */
-    if(r.status===403||r.status===404){
-      console.warn('[triggerMerge] workflow dispatch failed ('+msg+') — falling back to direct merge API');
-      return await directMerge(note);
-    }
-    throw new Error(msg);
-  }catch(e){
-    /* If this is the synthesized "directMerge failed" or a network error, rethrow with helpful guidance */
-    if(/workflow|scope|permission|403|404/i.test(e.message)){
-      throw new Error('Workflow tetiklenemedi: '+e.message
-        +'\n\nÇözüm: GitHub token\'ının "workflow" yetkisi olmalı.'
-        +'\nGitHub → Settings → Developer settings → Personal access tokens → Edit token → "workflow" kutusunu işaretleyin.');
-    }
-    throw e;
+/* Someone else (a scan, another tab) saved the same file first */
+function isStale(e){return e.status===409||e.status===422;}
+/* Read the latest version, change it, save it. `change` gets null if the file does not exist. */
+async function apiUpdate(path,change,msg){
+  for(var i=0;;i++){
+    var cur=await apiFetch(path);
+    var next=change(cur?cur.content:null);
+    try{var w=await apiWrite(path,next,cur?cur.sha:null,msg);return{content:next,sha:w.content.sha};}
+    catch(e){if(i>=3||!isStale(e))throw e;}
   }
 }
-
-/* Fallback: direct branch merge via GitHub merge API (no strategy options) */
+/* Start a workflow. Returns an id that appears in the run's title. */
+async function dispatchWf(file,inputs){
+  if(!tok)throw new Error('Token gerekli.');
+  var req='p'+Date.now().toString(36);
+  var r=await fetch('https://api.github.com/repos/'+REPO+'/actions/workflows/'+file+'/dispatches',
+    {method:'POST',headers:Object.assign({},gh(),{'Content-Type':'application/json'}),
+     body:JSON.stringify({ref:MAIN,inputs:Object.assign({request_id:req},inputs)})});
+  if(r.ok)return req;
+  var e=await r.json().catch(function(){return{};});
+  var x=new Error(e.message||'HTTP '+r.status);x.status=r.status;
+  if(r.status===403||r.status===404)x.message='Workflow tetiklenemedi: '+x.message
+    +'\n\nÇözüm: GitHub token\'ının "workflow" yetkisi olmalı.'
+    +'\nGitHub → Settings → Developer settings → Personal access tokens → Edit token → "workflow" kutusunu işaretleyin.';
+  throw x;
+}
+/* Wait until the run finishes. Returns the run, or null when it took too long. */
+async function waitRun(file,req,minutes,onState){
+  var end=Date.now()+minutes*60000;
+  while(Date.now()<end){
+    await new Promise(function(ok){setTimeout(ok,POLL_MS);});
+    var run=null;
+    try{
+      var r=await fetch('https://api.github.com/repos/'+REPO+'/actions/workflows/'+file+'/runs?event=workflow_dispatch&per_page=20',
+        {headers:gh(),cache:'no-store'});
+      if(r.ok)run=(await r.json()).workflow_runs.find(function(x){return(x.display_title||'').indexOf(req)!==-1;});
+    }catch(e){console.warn('[waitRun]',e.message);}
+    if(run&&run.status==='completed')return run;
+    if(onState)onState(run);
+  }
+  return null;
+}
+/* Publish staging → main. With `cid` only that center goes live; everything else stays pending. */
+async function triggerMerge(note,cid){
+  try{return await dispatchWf('merge-staging.yml',{message:note||'chore: panel onayı',center:cid||''});}
+  catch(e){
+    /* The fallback merges ALL of staging, so it must never stand in for a single center */
+    if(cid||(e.status!==403&&e.status!==404))throw e;
+    console.warn('[triggerMerge] workflow dispatch failed — falling back to direct merge API');
+    try{await directMerge(note);return null;}catch(e2){throw new Error(e.message+'\n\n('+e2.message+')');}
+  }
+}
 async function directMerge(note){
-  console.log('[directMerge] attempting POST /merges main ← staging');
   var r=await fetch('https://api.github.com/repos/'+REPO+'/merges',
     {method:'POST',headers:Object.assign({},gh(),{'Content-Type':'application/json'}),
-     body:JSON.stringify({base:'main',head:'staging',commit_message:note||'chore: panel onayı (direct merge)'})});
-  if(r.status===201||r.status===204){console.log('[directMerge] success');return;}
+     body:JSON.stringify({base:MAIN,head:STAGING,commit_message:note||'chore: panel onayı (direct merge)'})});
+  if(r.status===201||r.status===204)return;
   var e=await r.json().catch(function(){return{};});
-  if(r.status===409){throw new Error('Merge conflict: staging ile main arasında çakışma var. Manuel merge gerekli.');}
+  if(r.status===409)throw new Error('Merge conflict: staging ile main arasında çakışma var. Manuel merge gerekli.');
   throw new Error(e.message||'HTTP '+r.status);
+}
+function setMeta(text,color){
+  var el=document.getElementById('hdrMeta');el.textContent=text;el.style.color=color||'';
+}
+/* Follow a publish to its end, then compare with what is really on main */
+async function watchPublish(req,label,ids){
+  setMeta(label+' yayınlanıyor… (yaklaşık 1 dakika)','#ffe066');
+  var run=req?await waitRun('merge-staging.yml',req,10):{conclusion:'success'};
+  var res=await Promise.all([apiRead(MAIN,'data/centers.json')].concat(ids.map(function(id){return apiRead(MAIN,'data/analyses/'+id+'.json');})));
+  if(res[0])mainCtr=byId(res[0].content);
+  ids.forEach(function(id,i){if(res[i+1])mMap[id]=res[i+1].content;});
+  updSum();renderChanges();updApvBtn();centers.forEach(function(c){updCtrApvBtn(c.id);});checkStagingDrift();
+  if(run&&run.conclusion==='success')setMeta('✅ '+label+' yayınlandı.','#aaff88');
+  else if(run){
+    setMeta('❌ '+label+' yayınlanamadı.','#fecaca');
+    alert(label+' yayınlanamadı. Değişiklikler staging\'de duruyor, tekrar deneyebilirsiniz.\n\nAyrıntı: '+run.html_url);
+  }else setMeta('Yayınlama sonucu alınamadı. Actions sekmesini kontrol edin.','#ffe066');
 }
 async function stagingDate(){
   var r=await fetch('https://api.github.com/repos/'+REPO+'/branches/'+STAGING,{headers:gh()});
@@ -565,31 +635,36 @@ async function stagingDate(){
 }
 
 /* ═══ LOAD ═══════════════════════════════════════════════════════════════════ */
-function hasPending(){
-  var hasE=Object.keys(pE).some(function(k){return Object.keys(pE[k]).length>0;});
-  var hasA=Object.keys(pA).some(function(k){return pA[k].length>0;});
-  var hasD=Object.keys(pD).some(function(k){return pD[k].size>0;});
-  var hasR=Object.keys(pRej).some(function(k){return Object.keys(pRej[k]).length>0;});
-  return hasE||hasA||hasD||hasR||pOrder.size>0;
+function pendingParts(){
+  function sum(o,f){return Object.keys(o).reduce(function(s,k){return s+f(o[k]);},0);}
+  function keys(x){return Object.keys(x).length;}
+  var n=[[sum(pE,keys),'düzenleme'],[sum(pA,function(x){return x.length;}),'yeni ekleme'],
+    [sum(pD,function(x){return x.size;}),'silme'],[sum(pRej,keys),'reddetme'],
+    [Object.keys(pCE).length,'merkez bilgisi'],[pOrder.size,'sıralama'],
+    [pKwR.length+pKwDel.length+pKwNew.length,'karşılaştırma grubu']];
+  return n.filter(function(x){return x[0];}).map(function(x){return x[0]+' '+x[1];});
 }
-
+function hasPending(){return pendingParts().length>0;}
 function safeReload(){
-  if(!hasPending()){loadAll();return;}
-  /* Count pending items for a clear message */
-  var edits=Object.keys(pE).reduce(function(s,k){return s+Object.keys(pE[k]).length;},0);
-  var adds =Object.keys(pA).reduce(function(s,k){return s+pA[k].length;},0);
-  var dels =Object.keys(pD).reduce(function(s,k){return s+pD[k].size;},0);
-  var rejs =Object.keys(pRej).reduce(function(s,k){return s+Object.keys(pRej[k]).length;},0);
-  var parts=[];
-  if(edits)parts.push(edits+' düzenle');
-  if(adds) parts.push(adds+' yeni ekleme');
-  if(dels) parts.push(dels+' silme');
-  if(rejs) parts.push(rejs+' reddetme');
-  var msg='Kaydedilmemiş değişiklikler var: '+parts.join(', ')+'.\n\nYenilenirse bu değişiklikler kaybolur. Devam edilsin mi?';
+  if(!hasPending()||confirm('Kaydedilmemiş değişiklikler var: '+pendingParts().join(', ')
+    +'.\n\nYenilenirse bu değişiklikler kaybolur. Devam edilsin mi?'))loadAll();
+}
+window.addEventListener('beforeunload',function(e){if(hasPending()){e.preventDefault();e.returnValue='';}});
 
-
-
-  if(confirm(msg))loadAll();
+function byId(list){var m={};(list||[]).forEach(function(c){m[c.id]=c;});return m;}
+/* Center info saved on staging but not published yet (new center, new link...) */
+function ctrDirty(cid){
+  if(!mainCtr)return false;
+  var c=centers.find(function(x){return x.id===cid;}),m=mainCtr[cid];
+  if(!c||!m)return!!c;
+  return['name','university','city','url','pricing_url'].some(function(f){return(c[f]||'')!==(m[f]||'');})
+    ||(c.active!==false)!==(m.active!==false);
+}
+function ctrHasWork(cid){
+  var d=getDiff(cid);
+  return!!((pE[cid]&&Object.keys(pE[cid]).length)||(pD[cid]&&pD[cid].size)||(pA[cid]&&pA[cid].length)
+    ||(pCE[cid]&&Object.keys(pCE[cid]).length)||pOrder.has(cid)||ctrDirty(cid)
+    ||d.added.length||d.deleted.length||d.changed.length);
 }
 
 async function loadAll(){
@@ -597,7 +672,7 @@ async function loadAll(){
     document.getElementById(id).innerHTML='<div class="loader"><div class="spin"></div><p style="margin-top:12px">Yükleniyor...</p></div>';
   });
   document.getElementById('apvBtn').disabled=true;
-  sMap={};mMap={};ovMap={};pE={};pA={};pD={};pCE={};pKwR=[];pKwDel=[];pKwNew=[];pRej={};pOrder=new Set();pOrderSnap={};selRows={};colState={};a2c={};
+  sMap={};mMap={};ovMap={};pE={};pA={};pD={};pCE={};pKwR=[];pKwDel=[];pKwNew=[];pRej={};pAcc={};pOrder=new Set();pOrderSnap={};selRows={};colState={};a2c={};pidOrig={};undoStack=[];updateUndoBtn();
 
   /* 20-second guard — shows retry button if still loading */
   var _lg=setTimeout(function(){
@@ -615,15 +690,22 @@ async function loadAll(){
   /* Fetch centers from three sources.
      Priority: staging API (no CDN cache) > main API > main CDN */
   var misc=await Promise.all([
-    rawRead(MAIN,'data/keywords.json').catch(function(){return null;}),
+    apiRead(STAGING,'data/keywords.json').then(function(f){return f?f.content:rawRead(MAIN,'data/keywords.json');}).catch(function(){return null;}),
     stagingDate().catch(function(){return null;}),
     apiRead(STAGING,'data/centers.json').catch(function(){return null;}),
     apiRead(MAIN,'data/centers.json').catch(function(){return null;}),
-    rawRead(MAIN,'data/centers.json').catch(function(){return null;})
+    rawRead(MAIN,'data/centers.json').catch(function(){return null;}),
+    apiRead(STAGING,'config/centers.json').catch(function(){return null;}),
+    apiRead(STAGING,'data/scan_status.json').catch(function(){return null;}),
+    apiRead(STAGING,'config/group_renames.json').catch(function(){return null;})
   ]);
+  renames=misc[7]?misc[7].content:{};
+  cfgMap=misc[5]?byId(misc[5].content):null;
+  scanSt=misc[6]?misc[6].content:{};
   /* misc[2]=staging API (freshest), misc[3]=main API, misc[4]=main CDN (stale-prone) */
   var _stagArr=misc[2]&&misc[2].content?misc[2].content:null;
   var _mainArr=(misc[3]&&misc[3].content)||misc[4]||null;
+  mainCtr=_mainArr?byId(_mainArr):null;
   var _base=_stagArr||_mainArr||[];
   var _cSeen={};
   centers=_base.slice(); /* load ALL centers — passive ones still need to be editable */
@@ -635,7 +717,6 @@ async function loadAll(){
   }
   kwGrps=misc[0]||{};
   cats=Object.keys(kwGrps);
-  ctxSha=misc[2]?misc[2].sha:(misc[3]?misc[3].sha:null);
   var sd=misc[1];
   document.getElementById('hdrMeta').textContent=sd?'staging son güncelleme: '+new Date(sd).toLocaleString('tr-TR'):'tarih alınamadı';
   document.getElementById('hdrMeta').style.color='';
@@ -645,28 +726,19 @@ async function loadAll(){
   var res=await Promise.all([
     Promise.all(ids.map(function(id){return apiRead(STAGING,'data/analyses/'+id+'.json').then(function(r){return[id,r];}).catch(function(){return[id,null];});})),
     Promise.all(ids.map(function(id){return apiRead(MAIN,'data/analyses/'+id+'.json').then(function(r){return[id,r];}).catch(function(){return[id,null];});})),
-    Promise.all(ids.map(function(id){return apiRead(STAGING,'data/overrides/'+id+'.json').then(function(r){return[id,r];}).catch(function(){return[id,null];});})),
-    apiRead(STAGING,'data/keywords.json').catch(function(){return null;})
+    Promise.all(ids.map(function(id){return apiRead(STAGING,'data/overrides/'+id+'.json').then(function(r){return[id,r];}).catch(function(){return[id,null];});}))
   ]);
   res[0].forEach(function(p){if(p[1])sMap[p[0]]=p[1];});
   res[1].forEach(function(p){if(p[1])mMap[p[0]]=p[1].content||p[1];});  /* apiRead wraps in .content */
   res[2].forEach(function(p){if(p[1])ovMap[p[0]]=p[1];});
-  if(res[3])kwSha=res[3].sha;
 
   stagOk=Object.keys(sMap).length>0;
 
   /* Stamp stable _pid so same-name analyses in same center don't collide */
-  centers.forEach(function(c){
-    var sf=sMap[c.id];
-    if(sf&&sf.content&&sf.content.analyses)
-      sf.content.analyses.forEach(function(a,i){a._pid=c.id+'_'+i;a._isOv=false;});
-    var ov=ovMap[c.id];
-    if(ov&&ov.content&&ov.content.overrides)
-      ov.content.overrides.forEach(function(a,i){a._pid=c.id+'_ov_'+i;a._isOv=true;});
-  });
+  centers.forEach(function(c){stampPids(c.id);});
 
   buildRKW();buildA2C();buildAllCats();buildDLs();
-  updSum();renderChanges();renderCatalog();renderOverride();renderClassify();renderCenters();
+  updSum();renderChanges();renderCatalog();renderOverride();renderClassify();renderCenters();renderScan();
   clearTimeout(_lg);
   (function(){var v=document.getElementById('panelVer');if(v)v.textContent=PANEL_VERSION;})();
   updApvBtn();collapseAll();
@@ -696,6 +768,140 @@ async function loadAll(){
     });
   }
 }
+
+function stampPids(cid){
+  var sf=sMap[cid],ov=ovMap[cid];
+  if(sf&&sf.content&&sf.content.analyses)
+    sf.content.analyses.forEach(function(a,i){a._pid=cid+'_'+i;a._isOv=false;pidOrig[a._pid]=Object.assign({},a);});
+  if(ov&&ov.content&&ov.content.overrides)
+    ov.content.overrides.forEach(function(a,i){a._pid=cid+'_ov_'+i;a._isOv=true;pidOrig[a._pid]=Object.assign({},a);});
+}
+/* Name of a row before it was renamed in the panel. Rejections and diffs go by this name. */
+function origName(a){return a._pid&&pidOrig[a._pid]?pidOrig[a._pid].name:a.name;}
+
+/* ═══ SAVE TO STAGING ════════════════════════════════════════════════════════
+   One set of functions for every button. Each one saves on top of the latest
+   version of the file, because a scan may have changed it since it was loaded. */
+function today(){return new Date().toISOString().slice(0,10);}
+function ctrName(cid){var c=centers.find(function(x){return x.id===cid;});return c?c.name:cid;}
+function isOvPid(p){return p.indexOf('_ov_')!==-1;}
+function hasPend(cid,ov){
+  function hit(p){return isOvPid(p)===ov;}
+  return Object.keys(pE[cid]||{}).some(hit)||Array.from(pD[cid]||[]).some(hit);
+}
+function dropPend(cid,ov){
+  Object.keys(pE[cid]||{}).forEach(function(p){if(isOvPid(p)===ov)delete pE[cid][p];});
+  if(pE[cid]&&!Object.keys(pE[cid]).length)delete pE[cid];
+  Array.from(pD[cid]||[]).forEach(function(p){if(isOvPid(p)===ov)pD[cid].delete(p);});
+  if(pD[cid]&&!pD[cid].size)delete pD[cid];
+  delete selRows[cid];
+  undoStack=undoStack.filter(function(a){return a.cid!==cid;});updateUndoBtn();
+}
+function needsSave(cid){
+  return hasPend(cid,false)||pOrder.has(cid)||!!(pRej[cid]&&Object.keys(pRej[cid]).length);
+}
+/* Latest analyses of a center, with the _pid values that pE/pD refer to */
+async function freshAnalyses(cid){
+  var cur=sMap[cid],f=await apiFetch('data/analyses/'+cid+'.json');
+  if(!f){
+    var base=mMap[cid]?copyClean(mMap[cid]):{center_id:cid,center_name:ctrName(cid),analyses:[]};
+    (base.analyses||[]).forEach(function(a){a._pid=cid+'__'+a.name;});
+    return{content:base,sha:null,list:base.analyses||[]};
+  }
+  if(cur&&cur.sha===f.sha)return{content:f.content,sha:f.sha,list:cur.content.analyses.slice()};
+  /* Changed meanwhile: recognise rows by the name they had when loaded */
+  var ids={},pos={},list=f.content.analyses||[];
+  ((cur&&cur.content.analyses)||[]).forEach(function(a,i){
+    var n=origName(a);(ids[n]=ids[n]||[]).push(a._pid);pos[a._pid]=i;
+  });
+  list.forEach(function(a,i){a._pid=ids[a.name]&&ids[a.name].length?ids[a.name].shift():cid+'_new'+i;});
+  if(pOrder.has(cid))list.sort(function(a,b){
+    return(pos[a._pid]===undefined?1e9:pos[a._pid])-(pos[b._pid]===undefined?1e9:pos[b._pid]);});
+  return{content:f.content,sha:f.sha,list:list};
+}
+/* Put rejected changes back to what is published on main */
+function undoRejected(cid,list){
+  var rej=pRej[cid]||{},mainA=mMap[cid]?mMap[cid].analyses||[]:[];
+  Object.keys(rej).forEach(function(name){
+    var orig=mainA.find(function(a){return a.name===name;});
+    if(rej[name]==='add')list=list.filter(function(a){return origName(a)!==name;});
+    else if(!orig)return;
+    else if(rej[name]==='chg')list=list.map(function(a){
+      return origName(a)===name?Object.assign({},a,{price:orig.price,currency:orig.currency||a.currency}):a;});
+    else if(!list.some(function(a){return a.name===name;})){
+      /* deleted by the tracker: restore after its nearest preceding neighbour */
+      var at=-1;
+      for(var k=mainA.indexOf(orig)-1;k>=0&&at===-1;k--)
+        at=list.findIndex(function(a){return a.name===mainA[k].name;});
+      list=list.slice();list.splice(at+1,0,Object.assign({},orig));
+    }
+  });
+  return list;
+}
+async function saveAnalyses(cid,adds){
+  var nc,w;
+  for(var i=0;;i++){
+    var f=await freshAnalyses(cid),e=pE[cid]||{},d=pD[cid]||new Set();
+    var list=undoRejected(cid,f.list).filter(function(a){return!d.has(a._pid);})
+      .map(function(a){return e[a._pid]?Object.assign({},a,e[a._pid]):a;}).concat(adds||[]);
+    nc=copyClean(Object.assign({},f.content,{analyses:list,last_updated:today()}));
+    try{w=await apiWrite('data/analyses/'+cid+'.json',nc,f.sha,'fix: panel düzenlemesi — '+ctrName(cid));break;}
+    catch(x){if(i>=3||!isStale(x))throw x;}
+  }
+  sMap[cid]={content:nc,sha:w.content.sha};stampPids(cid);
+  dropPend(cid,false);pOrder.delete(cid);delete pOrderSnap[cid];delete pRej[cid];
+}
+async function saveOverrides(cid,adds){
+  var f=ovMap[cid],e=pE[cid]||{},d=pD[cid]||new Set();
+  var list=((f&&f.content.overrides)||[]).filter(function(a){return!d.has(a._pid);})
+    .map(function(a){return e[a._pid]?Object.assign({},a,e[a._pid]):a;}).concat(adds||[]);
+  var nc=copyClean(Object.assign({center_id:cid,center_name:ctrName(cid)},f?f.content:{},{overrides:list}));
+  var w=await apiWrite('data/overrides/'+cid+'.json',nc,f?f.sha:null,'fix: manuel girdiler — '+ctrName(cid));
+  ovMap[cid]={content:nc,sha:w.content.sha};stampPids(cid);dropPend(cid,true);
+}
+/* Name, links, active. The tracker reads these from data/centers.json too. */
+async function saveCenterEdits(ids){
+  ids=ids.filter(function(id){return pCE[id]&&Object.keys(pCE[id]).length;});
+  if(!ids.length)return;
+  var saved=await apiUpdate('data/centers.json',function(list){
+    if(!list)throw new Error('data/centers.json bulunamadı.');
+    return list.map(function(c){return ids.indexOf(c.id)!==-1?Object.assign({},c,pCE[c.id]):c;});
+  },'fix: merkez bilgisi — '+ids.map(ctrName).join(', '));
+  var now=byId(saved.content);
+  centers=centers.map(function(c){return ids.indexOf(c.id)!==-1&&now[c.id]?now[c.id]:c;});
+  ids.forEach(function(id){delete pCE[id];});
+}
+async function saveGroups(){
+  if(!(pKwR.length||pKwDel.length||pKwNew.length))return;
+  if(pKwR.length)renames=(await apiUpdate('config/group_renames.json',function(m){
+    m=m||{};pKwR.forEach(function(r){m[r.from]=r.to;delete m[r.to];});return m;
+  },'fix: grup adı değişiklikleri')).content;
+  kwGrps=(await apiUpdate('data/keywords.json',function(kw){
+    if(!kw)throw new Error('data/keywords.json bulunamadı.');
+    pKwNew.forEach(function(g){if(!kw[g])kw[g]=[];});
+    pKwR.forEach(function(r){
+      if(kw[r.from]===undefined)return;
+      kw[r.to]=(kw[r.to]||[]).concat(kw[r.from].filter(function(n){return(kw[r.to]||[]).indexOf(n)===-1;}));delete kw[r.from];
+    });
+    pKwDel.forEach(function(g){delete kw[g];});
+    return kw;
+  },'fix: keyword grubu tanımları')).content;
+  cats=Object.keys(kwGrps);pKwR=[];pKwDel=[];pKwNew=[];
+}
+function renderAll(){
+  buildRKW();buildA2C();buildAllCats();buildDLs();updSum();
+  renderChanges();renderCatalog();renderOverride();renderClassify();renderCenters();updApvBtn();
+}
+
+/* "1.250" "1.250,50" "1,250.50" "1.250.00" → number. Same rules as the tracker. NaN if unreadable. */
+function parsePrice(text){
+  var t=String(text==null?'':text).replace(/[^0-9.,]/g,'').replace(/[.,]+$/,'');
+  if(!/\d/.test(t))return NaN;
+  if(/^[1-9]\d{0,2}([.,])\d{3}(\1\d{3})*$/.test(t))return Number(t.replace(/[.,]/g,''));
+  var i=Math.max(t.lastIndexOf('.'),t.lastIndexOf(','));
+  return i<0?Number(t):Number(t.slice(0,i).replace(/[.,]/g,'')+'.'+t.slice(i+1));
+}
+function priceInput(n){return n==null||n===''?'':Number(n).toLocaleString('tr-TR',{useGrouping:false,maximumFractionDigits:2});}
 
 /* ─── Build helpers ─────────────────────────────────────────────────────── */
 function getA(cid){
@@ -766,11 +972,14 @@ function getDiff(cid){
   var ma=mMap[cid]?mMap[cid].analyses||[]:[];
   var sa=sf?(sf.content&&sf.content.analyses?sf.content.analyses:[]):ma;
   var bm={};ma.forEach(function(a){bm[a.name]=a;});
-  var bs={};sa.forEach(function(a){bs[a.name]=a;});
+  var seen={};
+  function onMain(a){return bm[a.name]||bm[origName(a)];}
+  sa.forEach(function(a){var m=onMain(a);if(m)seen[m.name]=1;});
   return{
-    added:  sa.filter(function(a){return!bm[a.name];}),
-    deleted:ma.filter(function(a){return!bs[a.name];}),
-    changed:sa.filter(function(a){var m=bm[a.name];if(!m)return false;return Math.round(Number(a.price)*100)!==Math.round(Number(m.price)*100);}),
+    added:  sa.filter(function(a){return!onMain(a);}),
+    deleted:ma.filter(function(a){return!seen[a.name];}),
+    changed:sa.filter(function(a){var m=onMain(a);return!!m&&Math.round(Number(a.price)*100)!==Math.round(Number(m.price)*100);}),
+    onMain:onMain,
     all:sa,miss:!sf
   };
 }
@@ -797,12 +1006,8 @@ function updSum(){
   if(bdg){bdg.textContent=dc;bdg.className=dc>0?'':'hidden';}
 }
 function updApvBtn(){
-  var hasD=centers.some(function(c){var d=getDiff(c.id);return d.added.length||d.deleted.length||d.changed.length;});
-  var hasP=pOrder.size>0||Object.keys(pE).some(function(k){return Object.keys(pE[k]).length;})||
-           Object.keys(pA).some(function(k){return pA[k].length;})||
-           Object.keys(pD).some(function(k){return pD[k].size;})||
-           Object.keys(pCE).length>0||pKwR.length>0||pKwDel.length>0||pKwNew.length>0;
-  document.getElementById('apvBtn').disabled=!(hasD||hasP);
+  document.getElementById('apvBtn').disabled=!(hasPending()||centers.some(function(c){return ctrHasWork(c.id);}));
+  checkStagingDrift();
 }
 
 /* ═══ NAVIGATION ═════════════════════════════════════════════════════════════ */
@@ -823,6 +1028,9 @@ function setFilter(f){
 }
 function showTab(name){
   if(name==='test')renderTest();
+  if(name==='changes'&&tabStale.changes)renderChanges();
+  if(name==='catalog'&&tabStale.catalog){renderCatalog();filterCat();}
+  if(name==='classify')renderClassify();
   if(name==='centers')renderCenters();
   ['changes','catalog','override','classify','centers','test'].forEach(function(t){
     document.getElementById('tab-'+t).className=t===name?'':'hidden';
@@ -832,15 +1040,61 @@ function showTab(name){
 function showModal(id){document.getElementById(id).classList.remove('hidden');}
 function hideModal(id){document.getElementById(id).classList.add('hidden');}
 
+/* One row of the changes tab. Deleted rows no longer exist on staging, so they are read-only. */
+function chgRow(cid,a,t,crej,old){
+  var pid=rowPid(cid,a),rid=sid2(pid),key=origName(a),isRej=!!crej[key],edit=t!=='del'&&!isRej;
+  function cell(field,cls){
+    var body=field==='price'&&t==='chg'?'<strong>'+cellHtml(a,field)+'</strong>':cellHtml(a,field);
+    if(!edit)return'<td class="'+(cls||'')+'" title="'+esc(a[field])+'">'+(isRej&&field==='name'?'<s style="opacity:.5;">'+body+'</s>':body)+'</td>';
+    return'<td class="ed '+(cls||'')+'" title="'+(cls?esc(a[field]):'Tıkla: düzenle')+'" onclick="edCell(this,\''+jsS(cid)+'\',\''+esc(jsS(pid))+'\',\''+field+'\')">'+body+'</td>';
+  }
+  var name=edit?'<td><div class="ed" title="Tıkla: düzenle" onclick="edCell(this,\''+jsS(cid)+'\',\''+esc(jsS(pid))+'\',\'name\')">'+cellHtml(a,'name')+'</div>'
+    +'<div id="chnm-'+rid+'">'+chgNote(cid,a)+'</div></td>':cell('name');
+  return'<tr class="'+(isRej?'r-rej':{add:'r-add',del:'r-del',chg:'r-chg'}[t])+'">'
+    +'<td style="white-space:nowrap;"><span class="badge '+{add:'b-add">Yeni',del:'b-del">Silindi',chg:'b-chg">Fiyat'}[t]+'</span>'
+    +(isRej?'<span class="badge" style="background:#f3e8ff;color:#7e22ce;margin-left:3px;">✕ Reddedildi</span>':'')
+    +(edit?'<span id="chst-'+rid+'">'+chgState(cid,a)+'</span>':'')+'</td>'
+    +name+cell('category')
+    +'<td style="white-space:nowrap;">'+(t==='del'?fmtC(a.price,a.currency||'TRY'):old?fmtC(old.price,old.currency||'TRY'):'—')+'</td>'
+    +(t==='del'?'<td>—</td>':cell('price'))+cell('unit')+cell('notes','nc')
+    +(edit?'<td class="kw-cell" data-kw="'+rid+'">'+kwHtml(cid,a)+'</td>':'<td>'+esc(a.keyword_group||'')+'</td>')
+    +'<td><button class="btn btn-sm" style="'+(isRej?'background:#f0fdf4;border:1px solid #bbf7d0;color:#166534;':'background:#fdf4ff;border:1px solid #d8b4fe;color:#7e22ce;')
+    +'padding:2px 8px;font-size:11px;" onclick="togRej(\''+jsS(cid)+'\',\''+esc(jsS(key))+'\',\''+t+'\')">'+(isRej?'↩':'✕ Reddet')+'</button></td></tr>';
+}
+/* "edited" marker with undo */
+function chgState(cid,a){
+  return a._pid&&pE[cid]&&pE[cid][a._pid]?'<div style="margin-top:4px;"><button class="undo" title="Bu satırdaki düzeltmeleri geri al" onclick="undoRow(\''+jsS(cid)+'\',\''+jsS(a._pid)+'\')">✏️ ↩</button></div>':'';
+}
+/* New and changed rows that still need a look before they go live */
+function openIssues(cid){
+  var d=getDiff(cid),rej=pRej[cid]||{};
+  var rows=d.added.concat(d.changed).filter(function(a){return!rej[origName(a)]&&!(pD[cid]&&pD[cid].has(a._pid));});
+  var g=rows.filter(function(a){return!a.keyword_group;}).length;
+  var p=rows.filter(function(a){return chgNote(cid,a).indexOf('ug-warn')!==-1;}).length;
+  return[g?g+' satırda grup yok':'',p?p+' satırda fiyat şüpheli':''].filter(Boolean).join(', ');
+}
+/* Hints under the name: old name, suspicious price */
+function chgNote(cid,a){
+  var m=mMap[cid]&&(mMap[cid].analyses||[]).find(function(x){return x.name===a.name||x.name===origName(a);}),out=[];
+  if(a.name!==origName(a))out.push('<span style="color:var(--muted)">Önceki ad: '+esc(origName(a))+'</span>');
+  if(!a.price)out.push('<span class="ug-warn">⚠️ Fiyat yok</span>');
+  else if(m&&m.price&&(a.currency||'TRY')===(m.currency||'TRY')){
+    var k=a.price/m.price;
+    if(k>=5||k<=0.2)out.push('<span class="ug-warn">⚠️ Fiyat '+Math.round(k>1?k:1/k)+' kat '+(k>1?'artmış':'düşmüş')+' görünüyor, ondalık ayracını kontrol edin</span>');
+  }else if(!m&&a.price<10)out.push('<span class="ug-warn">⚠️ Çok düşük fiyat, ondalık ayracını kontrol edin</span>');
+  return out.length?'<div style="font-size:11px;padding:0 4px;">'+out.join('<br>')+'</div>':'';
+}
+
 /* ═══ RENDER: CHANGES ════════════════════════════════════════════════════════ */
 function renderChanges(){
+  tabStale.changes=false;
   var el=document.getElementById('changesContent');
   if(!stagOk){el.innerHTML='<div class="warn-box"><strong>Staging\'de veri bulunamadı.</strong></div>';return;}
 
   var totalRej=Object.keys(pRej).reduce(function(s,cid){return s+Object.keys(pRej[cid]||{}).length;},0);
   var rejBar=totalRej>0
-    ?'<div class="pend" style="margin-bottom:10px;"><span>'+totalRej+' değişiklik reddedildi — staging\'e uygulamak için kaydedin.</span>'
-      +'<button class="btn btn-del btn-sm" style="margin-left:4px;" onclick="applyRejections()">✕ Reddedilenleri Yayınla</button>'
+    ?'<div class="pend" style="margin-bottom:10px;"><span>'+totalRej+' değişiklik reddedildi — listeden kaldırmak için uygulayın.</span>'
+      +'<button class="btn btn-del btn-sm" style="margin-left:4px;" onclick="applyRejections()">✕ Reddedilenleri Uygula</button>'
       +'<button class="undo" style="margin-left:4px;" onclick="clearRej()">Tümünü Geri Al</button></div>'
     :'';
 
@@ -851,21 +1105,11 @@ function renderChanges(){
     var crej=pRej[c.id]||{};
     var rows=[];
 
-    if(chgFilter==='all'||chgFilter==='added')
-      d.added.forEach(function(a){rows.push(Object.assign({},a,{_t:'add'}));});
-    if(chgFilter==='all'||chgFilter==='deleted')
-      d.deleted.forEach(function(a){rows.push(Object.assign({},a,{_t:'del'}));});
-    if(chgFilter==='all'||chgFilter==='changed')
-      d.changed.forEach(function(a){rows.push(Object.assign({},a,{_t:'chg'}));});
-    if(chgFilter==='rejected'){
-      Object.keys(crej).forEach(function(name){
-        var t=crej[name];
-        var pool=t==='deleted'?(mMap[c.id]?mMap[c.id].analyses||[]:
-                 []):(sMap[c.id]?sMap[c.id].content&&sMap[c.id].content.analyses||[]:[]);
-        var a=pool.find(function(x){return x.name===name;});
-        if(a)rows.push(Object.assign({},a,{_t:t}));
-      });
-    }
+    d.added.forEach(function(a){rows.push({a:a,t:'add'});});
+    d.deleted.forEach(function(a){rows.push({a:a,t:'del'});});
+    d.changed.forEach(function(a){rows.push({a:a,t:'chg'});});
+    var want={added:'add',deleted:'del',changed:'chg'}[chgFilter];
+    rows=rows.filter(function(r){return chgFilter==='rejected'?crej[origName(r.a)]:!want||r.t===want;});
     if(!rows.length)return;
     any=true;
     var sid='ch_'+sid2(c.id);var col=colState[sid]||false;
@@ -882,6 +1126,8 @@ function renderChanges(){
         +'\u2715 '+rejCount+' reddedildi</span>':'')
       +(pu?' <a href="'+esc(pu)+'" target="_blank" rel="noopener" '
         +'style="font-size:11px;color:var(--p);text-decoration:none;">\u2197 Fiyat</a>':'')
+      +'<button class="btn btn-sm" data-apv="'+esc(c.id)+'" style="background:#dcfce7;border:1px solid #86efac;color:#166534;font-size:11px;" '
+        +'onclick="event.stopPropagation();approveCtr(\''+jsS(c.id)+'\')">✓ Bu Merkezi Yayınla</button>'
       +'<button class="btn btn-sm" style="background:#fdf4ff;border:1px solid #d8b4fe;'
         +'color:#7e22ce;font-size:11px;" '
         +'onclick="event.stopPropagation();rejectCenter(\''+jsS(c.id)+'\')">'
@@ -894,42 +1140,12 @@ function renderChanges(){
       +'</h2>'
       +'<div id="sb-'+sid+'" class="sec-body'+(col?' closed':'')+'">'
       +'<div class="tw"><table>'
-      +'<thead><tr><th>Durum</th><th>Analiz Ad\u0131</th><th>Eski Fiyat</th><th>Yeni Fiyat</th><th></th></tr></thead>'
+      +'<thead><tr><th>Durum</th><th style="min-width:200px">Analiz Adı</th><th>Kategori</th><th>Eski Fiyat</th><th>Yeni Fiyat</th><th>Birim</th><th>Not</th><th>Karş. Grubu</th><th></th></tr></thead>'
       +'<tbody>';
-
-    rows.forEach(function(a){
-      var isRej=!!crej[a.name];
-      var old=mMap[c.id]?(mMap[c.id].analyses||[]).find(function(x){return x.name===a.name;}):null;
-      var bg=isRej?'r-rej':({add:'r-add',del:'r-del',chg:'r-chg'}[a._t]||'');
-      var badge=a._t==='add'
-        ?'<span class="badge b-add">Yeni</span>'
-        :a._t==='del'
-          ?'<span class="badge b-del">Silindi</span>'
-          :'<span class="badge b-chg">Fiyat</span>';
-      var rejBadge=isRej
-        ?'<span class="badge" style="background:#f3e8ff;color:#7e22ce;margin-left:3px;">'
-          +'\u2715 Reddedildi</span>'
-        :'';
-      var nameHtml=isRej
-        ?'<s style="opacity:.5;">'+esc(a.name)+'</s>'
-        :esc(a.name);
-      var rejBtn=isRej
-        ?'<button class="btn btn-sm" style="background:#f0fdf4;border:1px solid #bbf7d0;'
-          +'color:#166534;padding:2px 8px;font-size:11px;" '
-          +'onclick="togRej(\''+jsS(c.id)+'\',\''+jsS(a.name)+'\',\''+a._t+'\')">\u21a9</button>'
-        :'<button class="btn btn-sm" style="background:#fdf4ff;border:1px solid #d8b4fe;'
-          +'color:#7e22ce;padding:2px 8px;font-size:11px;" '
-          +'onclick="togRej(\''+jsS(c.id)+'\',\''+jsS(a.name)+'\',\''+a._t+'\')">\u2715 Reddet</button>';
-
-      html+='<tr class="'+bg+'">'
-        +'<td>'+badge+rejBadge+'</td>'
-        +'<td>'+nameHtml+'</td>'
-        +'<td>'+(old?fmtC(old.price,old.currency||'TRY'):'—')+'</td>'
-        +'<td>'+(a._t!=='del'?'<strong>'+fmtC(a.price,a.currency||'TRY')+'</strong>':'—')+'</td>'
-        +'<td>'+rejBtn+'</td></tr>';
-    });
+    rows.forEach(function(r){html+=chgRow(c.id,r.a,r.t,crej,d.onMain(r.a));});
     html+='</tbody></table></div></div></div>';
   });
+  if(any)html='<p style="font-size:11px;color:var(--muted);margin-bottom:8px;">Yeni ve fiyatı değişen satırlarda hücreye tıklayarak düzeltin; Esc vazgeçer. Düzeltmeler yayınlayınca kaydedilir.</p>'+html;
   el.innerHTML=any?html
     :'<div class="ok-box">\u2705 '+(chgFilter==='all'?'Staging ve main aras\u0131nda fark yok.'
       :'Bu filtreye uygun de\u011fi\u015fiklik yok.')+'</div>';
@@ -960,11 +1176,11 @@ function sortList(list,cid){
 }
 
 function renderCatalog(){
+  tabStale.catalog=false;
   var el=document.getElementById('catalogContent');var html='';
   centers.forEach(function(c){
     var raw=getA(c.id);var list=sortList(raw,c.id);var list=sortList(raw,c.id);
     var sid=sid2(c.id);var col=colState[sid]||false;
-    var d=getDiff(c.id);
     var hasE=(pE[c.id]&&Object.keys(pE[c.id]).length)||(pD[c.id]&&pD[c.id].size);
     var cu=(pCE[c.id]&&pCE[c.id].url!==undefined)?pCE[c.id].url:(c.url||'');
     var pu=(pCE[c.id]&&pCE[c.id].pricing_url!==undefined)?pCE[c.id].pricing_url:(c.pricing_url||'');
@@ -992,12 +1208,15 @@ function renderCatalog(){
       +' <button class="cl-edit" title="Düzenle" onclick="editLink(this,\''+jsS(c.id)+'\',\'pricing_url\')">✏️</button></div>'
       +'</div>';
 
+    html+='<div style="margin:-4px 0 10px;">'+scanText(c.id)+'</div>';
+
     /* Toolbar */
     html+='<div class="tb"><div class="tb-l">'
       +sbtn(c.id,'name','Ad')+sbtn(c.id,'price','Fiyat')+sbtn(c.id,'category','Kategori')+sbtn(c.id,'kw','Grup')
       +(hasE?(function(){var ec=pE[c.id]?Object.keys(pE[c.id]).length:0;var dc=pD[c.id]?pD[c.id].size:0;var pts=[];if(ec)pts.push(ec+' düzenleme');if(dc)pts.push(dc+' silme');return'<div class="pend" style="margin:0;padding:5px 10px;font-size:11px;"><span>Bekleyen: '+pts.join(', ')+'</span><button class="undo" onclick="undoCtr(\''+jsS(c.id)+'\')">Geri Al</button></div>';})():'')
       +'</div><div class="tb-r">'
-      +'<button class="btn btn-sm" style="background:#dcfce7;border:1px solid #86efac;color:#166534;font-weight:700;'+((hasE||d.added.length||d.deleted.length||d.changed.length||pOrder.has(c.id))?'':'display:none;')+'" onclick="approveCtr(\''+jsS(c.id)+'\')" id="apv-'+sid2(c.id)+'">✓ Bu Merkezi Yayınla</button>'
+      +'<button class="btn btn-sm" style="background:#dcfce7;border:1px solid #86efac;color:#166534;font-weight:700;'+(ctrHasWork(c.id)?'':'display:none;')+'" onclick="approveCtr(\''+jsS(c.id)+'\')" data-apv="'+esc(c.id)+'" id="apv-'+sid2(c.id)+'">✓ Bu Merkezi Yayınla</button>'
+      +scanBtn(c.id)
       +'<button class="btn btn-p btn-sm" onclick="openAddModal(\''+jsS(c.id)+'\')">+ Analiz</button>'
       +'<button class="btn btn-sm btn-ghost" onclick="openPasteModal(\''+jsS(c.id)+'\')">📋</button>'
       +(sel>0?'<button class="btn btn-sm btn-warn" onclick="openBatch(\''+jsS(c.id)+'\')">'+sel+' seçili ⚡</button>':'')
@@ -1051,14 +1270,6 @@ function catRow(cid,a){
     moveH='<button class="r-move-btn" title="Yukarı taşı" onclick="moveRow(\''+jsS(cid)+'\',' +'\''+jsS(pid)+'\',-1)">↑</button>'
            +'<button class="r-move-btn" title="Aşağı taşı" onclick="moveRow(\''+jsS(cid)+'\',' +'\''+jsS(pid)+'\'  ,1)">↓</button>';
   }
-  var kg=a.keyword_group||'';
-  var kwH='';
-  if(!kg){kwH='<span class="ug-warn">⚠️ Grupsuz</span> ';}
-  else{var ks=kg.length>40?kg.substring(0,38)+'…':kg;
-    kwH='<span class="kw-badge" title="'+esc(kg)+'">'+esc(ks)
-      +'<span class="kw-x" onclick="removeKwG(\''+jsS(a.name)+'\',' +'\''+jsS(kg)+'\',' +'\''+jsS(cid)+'\')" title="Gruptan çıkar">✕</span></span>';
-  }
-  kwH+='<button class="kw-add" onclick="openKwPicker(\''+jsS(a.name)+'\',' +'\''+jsS(cid)+'\')" title="Grubu değiştir">✎ grup</button>';
   return'<tr class="'+cls+'" id="tr-'+rid+'">'
     +'<td><input type="checkbox"'+(isSel?' checked':'')+' onchange="togSel(\''+jsS(cid)+'\',' +'\''+jsS(pid)+'\',this.checked)"></td>'
     +'<td class="ed" onclick="edCell(this,\''+jsS(cid)+'\',' +'\''+jsS(pid)+'\',\'name\')">'+esc(a.name)+'</td>'
@@ -1066,7 +1277,7 @@ function catRow(cid,a){
     +'<td class="ed" onclick="edCell(this,\''+jsS(cid)+'\',' +'\''+jsS(pid)+'\',\'price\')">'+Number(a.price||0).toLocaleString('tr-TR')+' '+sym+'</td>'
     +'<td class="ed" onclick="edCell(this,\''+jsS(cid)+'\',' +'\''+jsS(pid)+'\',\'unit\')">'+esc(a.unit||'numune')+'</td>'
     +'<td class="ed nc" title="'+esc(a.notes||'')+'" onclick="edCell(this,\''+jsS(cid)+'\',' +'\''+jsS(pid)+'\',\'notes\')">'+(a.notes?esc(a.notes):'<span style="color:var(--muted);font-style:italic">—</span>')+'</td>'
-    +'<td class="kw-cell">'+kwH+'</td>'
+    +'<td class="kw-cell" data-kw="'+rid+'">'+kwHtml(cid,a)+'</td>'
     +'<td style="white-space:nowrap;">'
     +moveH
     +'<button class="r-dup-btn" title="Kopyala" onclick="openDup(\''+jsS(cid)+'\',' +'\''+jsS(pid)+'\')">⊕</button>'
@@ -1078,7 +1289,7 @@ function qaRow(cid){
   return'<tr class="r-qa"><td></td>'
     +'<td><div class="ac-w"><input id="qa-n-'+s+'" list="nlDl" placeholder="Analiz adı..." oninput="acInp(this,\'qa-n-'+s+'\',\'qa-ac-'+s+'\')" autocomplete="off"><div class="ac-l hidden" id="qa-ac-'+s+'"></div></div></td>'
     +'<td><input id="qa-c-'+s+'" list="catDl" placeholder="Kategori..."></td>'
-    +'<td><input type="number" id="qa-p-'+s+'" placeholder="Fiyat" min="0" step="0.01" style="width:80px;"></td>'
+    +'<td><input type="text" inputmode="decimal" id="qa-p-'+s+'" placeholder="Fiyat" style="width:80px;"></td>'
     +'<td><input id="qa-u-'+s+'" list="unitDl" value="numune" style="width:80px;"></td>'
     +'<td><div class="nw"><input id="qa-no-'+s+'" placeholder="Not...">'
     +'<button class="nt-btn" onclick="toggleNtMenu(\'qa-no-'+s+'\',\'qa-nt-'+s+'\')">📋</button>'
@@ -1138,62 +1349,79 @@ function filterCat(){
 }
 
 /* ═══ INLINE EDITING ═════════════════════════════════════════════════════════ */
+function rowPid(cid,a){return a._pid||(cid+'__'+a.name);}
+function findRow(cid,pid){return getA(cid).find(function(a){return rowPid(cid,a)===pid;});}
+/* Change fields of one row. Rows not saved yet (pA) have no _pid and need no pE entry. */
+function setFields(cid,a,vals){
+  if(a._pid){
+    if(!pE[cid])pE[cid]={};
+    var e=Object.assign({},pE[cid][a._pid],vals),o=pidOrig[a._pid]||{};
+    Object.keys(e).forEach(function(k){if((o[k]==null?'':o[k])===(e[k]==null?'':e[k]))delete e[k];});
+    if(Object.keys(e).length)pE[cid][a._pid]=e;else delete pE[cid][a._pid];
+    if(!Object.keys(pE[cid]).length)delete pE[cid];
+  }
+  Object.assign(a,vals);
+  updApvBtn();updSum();updCtrApvBtn(cid);
+}
+var CUR_SIGN={'$':'USD','€':'EUR','₺':'TRY'};
+function cellHtml(a,field){
+  if(field==='price')return esc(fmtC(a.price,a.currency||'TRY'));
+  if(field==='unit')return esc(a.unit||'numune');
+  return a[field]?esc(a[field]):field==='notes'?'<span style="color:var(--muted);font-style:italic">—</span>':'';
+}
+var tabStale={};  /* tab → its rows were edited in the other tab */
 function edCell(td,cid,pid,field){
-  /* Commit any other open editors before opening a new one */
-  document.querySelectorAll('.ed input, .ed select').forEach(function(el){
-    if(el!==td.querySelector('input,select'))el.blur();
-  });
-  if(td.querySelector('input,select'))return;
-  var inp;
-  if(field==='category'){inp=document.createElement('input');inp.setAttribute('list','catDl');inp.value=td.textContent.trim();}
-  else if(field==='unit'){inp=document.createElement('input');inp.setAttribute('list','unitDl');inp.value=td.textContent.trim();}
-  else{
-    inp=document.createElement('input');
-    inp.type=field==='price'?'number':'text';
-    inp.value=field==='price'?parseFloat(td.textContent.replace(/[^0-9.,]/g,'').replace(',','.'))||0:(td.textContent.trim()==='—'?'':td.textContent.trim());
-    if(field==='price'){inp.min='0';inp.step='0.01';}
-  }
-  /* Find the entry — could be in sMap (analysis) or ovMap (override) based on pid */
-  var isOv=pid.indexOf('_ov_')!==-1;
-  var entry;
-  if(isOv){
-    var ovf=ovMap[cid];
-    entry=ovf&&ovf.content&&ovf.content.overrides?ovf.content.overrides.find(function(a){return a._pid===pid;}):null;
-  } else {
-    var sf=sMap[cid];
-    entry=sf&&sf.content&&sf.content.analyses?sf.content.analyses.find(function(a){return a._pid===pid;}):null;
-    /* Fallback: if not in sMap (e.g. un-stamped override), try ovMap */
-    if(!entry){
-      var ovf2=ovMap[cid];
-      entry=ovf2&&ovf2.content&&ovf2.content.overrides?ovf2.content.overrides.find(function(a){return a._pid===pid||(a.name&&(cid+'__'+a.name)===pid);}):null;
-      if(entry){
-        /* Fix the pid — re-stamp it correctly so future lookups work */
-        var ovArr=ovf2.content.overrides;
-        ovArr.forEach(function(a,i){if(!a._pid||a._pid===pid){a._pid=cid+'_ov_'+i;a._isOv=true;}})
-        /* Update pid in local scope so pE key is correct */
-        pid=entry._pid;
-      }
+  if(td.querySelector('input'))return;
+  /* Commit any other open editor first */
+  document.querySelectorAll('.ed input').forEach(function(el){el.blur();});
+  var a=findRow(cid,pid);if(!a)return;
+  var inp=document.createElement('input'),done=false;
+  if(field==='category')inp.setAttribute('list','catDl');
+  if(field==='unit')inp.setAttribute('list','unitDl');
+  if(field==='price'){inp.inputMode='decimal';inp.title='Örn: 1.250,50 — başka para birimi için 100 $ veya 100 €';}
+  var cur=field==='price'?priceInput(a.price):field==='unit'?(a.unit||'numune'):(a[field]||'');
+  if(field==='price'&&a.currency&&a.currency!=='TRY')cur+=' '+(SYM[a.currency]||'');
+  inp.value=cur;
+  function commit(){
+    if(done)return;done=true;
+    var val=inp.value.trim(),bad='';
+    if(val!==cur){
+      if(field==='price'){
+        var n=parsePrice(val),sign=val.match(/[$€₺]/);
+        if(isNaN(n)||/^-/.test(val))bad='Geçerli bir fiyat girin. Örn: 1.250,50';
+        else setFields(cid,a,{price:n,currency:sign?CUR_SIGN[sign[0]]:/tl/i.test(val)?'TRY':a.currency||'TRY'});
+      }else if(field==='name'){
+        var same=getA(cid).some(function(x){return x!==a&&(x.name||'').trim().toLocaleLowerCase('tr-TR')===val.toLocaleLowerCase('tr-TR');});
+        if(!val)bad='Analiz adı boş olamaz.';
+        else if(same)bad='Bu merkezde "'+val+'" adlı bir analiz zaten var.';
+        else setFields(cid,a,{name:val});
+      }else{var v={};v[field]=val;setFields(cid,a,v);}
     }
+    td.innerHTML=cellHtml(a,field);
+    if(td.classList.contains('nc'))td.title=a.notes||'';
+    refreshRow(cid,a);
+    if(bad)alert(bad);
   }
-  var commit=function(){
-    var val=field==='price'?parseFloat(inp.value):inp.value.trim();
-    if(!pE[cid])pE[cid]={};if(!pE[cid][pid])pE[cid][pid]={};
-    pE[cid][pid][field]=val;
-    /* Mutate the in-memory entry so the UI reflects the change instantly */
-    if(entry)entry[field]=val;
-    /* Update the cell display */
-    if(field==='price'){
-      var cur=entry?(entry.currency||'TRY'):'TRY';
-      td.textContent=Number(val).toLocaleString('tr-TR')+' '+(SYM[cur]||'₺');
-    } else if(field==='notes'&&!val){
-      td.innerHTML='<span style="color:var(--muted);font-style:italic">—</span>';
-    } else {
-      td.textContent=val;
-    }
-    updApvBtn();updSum();updCtrApvBtn(cid);
-  };
-  inp.onblur=commit;inp.onkeydown=function(e){if(e.key==='Enter')inp.blur();};
-  td.textContent='';td.appendChild(inp);inp.focus();if(inp.tagName==='INPUT')inp.select();
+  inp.onblur=commit;
+  inp.onkeydown=function(e){if(e.key==='Enter')inp.blur();if(e.key==='Escape'){inp.value=cur;inp.blur();}};
+  td.textContent='';td.appendChild(inp);inp.focus();inp.select();
+}
+/* Update what depends on a row without rebuilding the table: a rebuild would
+   swallow the click that ended the edit. */
+function refreshRow(cid,a){
+  var rid=sid2(rowPid(cid,a));
+  document.querySelectorAll('[data-kw="'+rid+'"]').forEach(function(el){el.innerHTML=kwHtml(cid,a);});
+  var st=document.getElementById('chst-'+rid),nm=document.getElementById('chnm-'+rid);
+  if(st)st.innerHTML=chgState(cid,a);
+  if(nm)nm.innerHTML=chgNote(cid,a);
+  tabStale.catalog=tabStale.changes=true;
+}
+function undoRow(cid,pid){
+  var a=findRow(cid,pid);if(!a||!pidOrig[pid])return;
+  Object.assign(a,pidOrig[pid]);
+  if(pE[cid]){delete pE[cid][pid];if(!Object.keys(pE[cid]).length)delete pE[cid];}
+  tabStale.catalog=true;
+  renderChanges();updApvBtn();updSum();updCtrApvBtn(cid);
 }
 
 function togDel(cid,pid){
@@ -1214,6 +1442,7 @@ function togDel(cid,pid){
   updApvBtn();updSum();updCtrApvBtn(cid);
 }
 function undoCtr(cid){
+  getA(cid).forEach(function(a){if(pE[cid]&&pE[cid][a._pid]&&pidOrig[a._pid])Object.assign(a,pidOrig[a._pid]);});
   delete pE[cid];delete pD[cid];
   /* Restore original analysis order if it was changed */
   if(pOrderSnap[cid]){
@@ -1250,115 +1479,73 @@ function selAll(cid){
 }
 
 /* ═══ KW GROUP EDITING ═══════════════════════════════════════════════════════ */
+function setGroup(cid,a,grp){
+  setFields(cid,a,{keyword_group:grp||null});
+  rKW[a.name]=grp?[grp]:[];
+  refreshRow(cid,a);
+}
 function addKwG(name,grp,cid){
-  /* Replace — one group per analysis matches the data model */
-  rKW[name]=[grp];
-  if(cid){
-    var sf=sMap[cid];
-    var entry=sf&&sf.content&&sf.content.analyses
-      ?sf.content.analyses.find(function(a){return a.name===name;})
-      :null;
-    /* Fallback: check ovMap (override / manually-added rows) */
-    if(!entry){
-      var ov=ovMap[cid];
-      entry=ov&&ov.content&&ov.content.overrides
-        ?ov.content.overrides.find(function(a){return a.name===name;})
-        :null;
-    }
-    if(entry){
-      entry.keyword_group=grp;
-      var pid=entry._pid;
-      if(pid){
-        if(!pE[cid])pE[cid]={};
-        if(!pE[cid][pid])pE[cid][pid]={};
-        pE[cid][pid].keyword_group=grp;
-      }
-    }
-  }
-  updApvBtn();updSum();updCtrApvBtn(cid);
-  if(kwCtx)renderKwList(document.getElementById('kwSearch').value.toLowerCase());
-  refrKwCell(name,cid);
+  var a=getA(cid).find(function(x){return x.name===name;});
+  if(a)setGroup(cid,a,grp);
 }
-function removeKwG(name,grp,cid){
-  rKW[name]=[];
-  if(cid){
-    var sf=sMap[cid];
-    var entry=sf&&sf.content&&sf.content.analyses
-      ?sf.content.analyses.find(function(a){return a.name===name;})
-      :null;
-    if(!entry){
-      var ov2=ovMap[cid];
-      entry=ov2&&ov2.content&&ov2.content.overrides
-        ?ov2.content.overrides.find(function(a){return a.name===name;})
-        :null;
-    }
-    if(entry){
-      entry.keyword_group=null;
-      var pid=entry._pid;
-      if(pid){
-        if(!pE[cid])pE[cid]={};
-        if(!pE[cid][pid])pE[cid][pid]={};
-        pE[cid][pid].keyword_group=null;
-      }
-    }
-  }
-  updApvBtn();updSum();updCtrApvBtn(cid);
-  if(kwCtx)renderKwList(document.getElementById('kwSearch').value.toLowerCase());
-  refrKwCell(name,cid);
+function clearGroup(cid,pid){var a=findRow(cid,pid);if(a)setGroup(cid,a,null);}
+function kwHtml(cid,a){
+  var kg=a.keyword_group||'',at="('"+jsS(cid)+"','"+jsS(rowPid(cid,a))+"')";
+  return(kg?'<span class="kw-badge" title="'+esc(kg)+'">'+esc(kg.length>40?kg.substring(0,38)+'…':kg)
+      +'<span class="kw-x" onclick="clearGroup'+esc(at)+'" title="Gruptan çıkar">✕</span></span>'
+      +(cats.indexOf(kg)===-1?' <span class="ug-warn" title="Bu ad grup listenizde yok; uygulama yalnızca birebir aynı adları karşılaştırır.">⚠️ eski grup adı</span> ':'')
+    :'<span class="ug-warn">⚠️ Grupsuz</span> ')
+    +'<button class="kw-add" onclick="openKwPicker'+esc(at)+'" title="Grubu değiştir">✎ grup</button>';
 }
-function refrKwCell(name,cid){
-  var sf=sMap[cid];
-  var entry=sf&&sf.content&&sf.content.analyses
-    ?sf.content.analyses.find(function(a){return a.name===name;})
-    :null;
-  /* Also check ovMap for manually-added (override) rows */
-  if(!entry){
-    var ov3=ovMap[cid];
-    entry=ov3&&ov3.content&&ov3.content.overrides
-      ?ov3.content.overrides.find(function(a){return a.name===name;})
-      :null;
-  }
-  if(!entry||!entry._pid)return;
-  var row=document.getElementById('tr-'+sid2(entry._pid));
-  if(!row)return;
-  var cell=row.querySelector('.kw-cell');if(!cell)return;
-  var kg=entry.keyword_group||'';
-  var html='';
-  if(!kg){
-    html='<span class="ug-warn">⚠️ Grupsuz</span> ';
-  } else {
-    var ks=kg.length>40?kg.substring(0,38)+'…':kg;
-    html='<span class="kw-badge" title="'+esc(kg)+'">'+esc(ks)
-      +'<span class="kw-x" onclick="removeKwG(\''+jsS(name)+'\',\''+jsS(kg)+'\',\''+jsS(cid)+'\')" title="Gruptan çıkar">✕</span></span>';
-  }
-  html+='<button class="kw-add" onclick="openKwPicker(\''+jsS(name)+'\',\''+jsS(cid)+'\')" title="Grubu değiştir">✎ grup</button>';
-  cell.innerHTML=html;
+/* How many analyses really use a group (keywords.json does not know) */
+function groupUse(){
+  var n={};
+  centers.forEach(function(c){getA(c.id).forEach(function(a){if(a.keyword_group)n[a.keyword_group]=(n[a.keyword_group]||0)+1;});});
+  return n;
+}
+/* Follow renames to a group that exists today */
+function currentGroup(g){
+  var seen={};
+  while(g&&cats.indexOf(g)===-1&&!seen[g]){seen[g]=1;g=renames[g];}
+  return cats.indexOf(g)===-1?null:g;
+}
+/* Move every analysis of group `from` to `to`; new scans follow the rename too */
+function moveGroup(from,to){
+  centers.forEach(function(c){getA(c.id).forEach(function(a){if(a.keyword_group===from)setFields(c.id,a,{keyword_group:to});});});
+  pKwR.push({from:from,to:to});
+  renames[from]=to;delete renames[to];
+  buildRKW();tabStale.catalog=tabStale.changes=true;updApvBtn();
 }
 
 /* KW picker modal */
-function openKwPicker(name,cid){
-  kwCtx={name:name,cid:cid};
-  document.getElementById('kwCtxInfo').textContent='Analiz: '+name;
+function openKwPicker(cid,pid){
+  var a=findRow(cid,pid);if(!a)return;
+  kwCtx={cid:cid,pid:pid,a:a};
+  document.getElementById('kwCtxInfo').textContent='Analiz: '+a.name;
   document.getElementById('kwSearch').value='';
   document.getElementById('kwNewInp').value='';
   renderKwList('');showModal('kwOv');
 }
-function filterKwList(){renderKwList(document.getElementById('kwSearch').value.toLowerCase());}
+function filterKwList(){renderKwList(document.getElementById('kwSearch').value);}
+function pickGroup(g){
+  if(!kwCtx)return;
+  setGroup(kwCtx.cid,kwCtx.a,g);
+  if(g)hideModal('kwOv');else filterKwList();
+}
 function renderKwList(q){
   if(!kwCtx)return;
-  var cur=rKW[kwCtx.name]||[];
-  var html='';
-  cats.filter(function(g){return!q||g.toLowerCase().includes(q);}).forEach(function(g){
-    var inGrp=cur.indexOf(g)!==-1;
-    var cnt=(kwGrps[g]||[]).length;
+  var cur=kwCtx.a.keyword_group,use=groupUse(),html='';
+  q=(q||'').toLocaleLowerCase('tr-TR');
+  cats.filter(function(g){return!q||g.toLocaleLowerCase('tr-TR').includes(q);}).sort(function(a,b){return(b===cur)-(a===cur);}).forEach(function(g){
+    var cnt=use[g]||0;
     html+='<div class="kw-row">'
       +'<div class="kw-rname" id="kwrn-'+sid2(g)+'">'+esc(g)+'</div>'
-      +'<span class="kw-cnt">'+cnt+'</span>'
-      +(inGrp
-        ?'<button class="btn btn-del btn-sm" onclick="removeKwG(\''+jsS(kwCtx.name)+'\',\''+jsS(g)+'\',\''+jsS(kwCtx.cid)+'\')">Çıkar</button>'
-        :'<button class="btn btn-p btn-sm" onclick="addKwG(\''+jsS(kwCtx.name)+'\',\''+jsS(g)+'\',\''+jsS(kwCtx.cid)+'\')">Ekle</button>')
-      +(cnt===0?'<button class="btn btn-del btn-sm" onclick="delGrp(\''+jsS(g)+'\')">🗑</button>':'')
-      +'<button class="btn btn-ghost btn-sm" onclick="renGrp(\''+jsS(g)+'\')">✏️</button>'
+      +'<span class="kw-cnt" title="Bu gruptaki analiz sayısı">'+cnt+'</span>'
+      +(g===cur
+        ?'<button class="btn btn-del btn-sm" onclick="pickGroup(null)">Çıkar</button>'
+        :'<button class="btn btn-p btn-sm" onclick="pickGroup(\''+esc(jsS(g))+'\')">Seç</button>')
+      +(cnt===0?'<button class="btn btn-del btn-sm" onclick="delGrp(\''+esc(jsS(g))+'\')">🗑</button>':'')
+      +'<button class="btn btn-ghost btn-sm" title="Grubun adını her yerde değiştir" onclick="renGrp(\''+esc(jsS(g))+'\')">✏️</button>'
       +'</div>';
   });
   document.getElementById('kwList').innerHTML=html||'<div class="empty">Grup bulunamadı.</div>';
@@ -1368,7 +1555,7 @@ function createGrp(){
   if(!n||cats.indexOf(n)!==-1){alert(n?'Bu grup zaten mevcut.':'Ad boş bırakılamaz.');return;}
   cats.push(n);kwGrps[n]=[];pKwNew.push(n);
   document.getElementById('kwNewInp').value='';
-  buildDLs();renderKwList(document.getElementById('kwSearch').value.toLowerCase());updApvBtn();
+  buildDLs();filterKwList();updApvBtn();
 }
 function renGrp(old){
   var el=document.getElementById('kwrn-'+sid2(old));if(!el)return;
@@ -1377,30 +1564,22 @@ function renGrp(old){
   var commit=function(){
     var nw=inp.value.trim();
     if(!nw||nw===old){el.textContent=old;return;}
-    if(cats.indexOf(nw)!==-1){alert('Bu isim zaten kullanılıyor.');el.textContent=old;return;}
-    var idx=cats.indexOf(old);if(idx!==-1)cats[idx]=nw;
-    kwGrps[nw]=kwGrps[old]||[];delete kwGrps[old];
-    centers.forEach(function(c){
-      getA(c.id).forEach(function(a){
-        if(a.keyword_group===old){
-          a.keyword_group=nw;
-          if(!pE[c.id])pE[c.id]={};if(!pE[c.id][a.name])pE[c.id][a.name]={};
-          pE[c.id][a.name].keyword_group=nw;
-        }
-      });
-    });
-    if(rKW)Object.keys(rKW).forEach(function(n){var i=rKW[n].indexOf(old);if(i!==-1)rKW[n][i]=nw;});
-    pKwR.push({from:old,to:nw});
-    buildDLs();renderKwList(document.getElementById('kwSearch').value.toLowerCase());updApvBtn();
+    if(cats.indexOf(nw)!==-1){
+      if(!confirm('"'+nw+'" grubu zaten var. "'+old+'" grubundaki tüm analizler oraya taşınsın mı?')){el.textContent=old;return;}
+      cats=cats.filter(function(g){return g!==old;});
+    }else{cats[cats.indexOf(old)]=nw;kwGrps[nw]=kwGrps[old]||[];}
+    delete kwGrps[old];
+    moveGroup(old,nw);
+    buildDLs();filterKwList();updApvBtn();
   };
   inp.onblur=commit;inp.onkeydown=function(e){if(e.key==='Enter')inp.blur();if(e.key==='Escape'){inp.value=old;inp.blur();}};
   el.textContent='';el.appendChild(inp);inp.focus();inp.select();
 }
 function delGrp(g){
   if(!confirm('"'+g+'" grubu silinsin mi?'))return;
-  if((kwGrps[g]||[]).length>0){alert('Yalnızca boş gruplar silinebilir.');return;}
+  if(groupUse()[g]){alert('Yalnızca boş gruplar silinebilir.');return;}
   cats=cats.filter(function(x){return x!==g;});delete kwGrps[g];pKwDel.push(g);
-  buildDLs();renderKwList(document.getElementById('kwSearch').value.toLowerCase());updApvBtn();
+  buildDLs();filterKwList();updApvBtn();
 }
 
 /* ═══ QUICK-ADD ══════════════════════════════════════════════════════════════ */
@@ -1408,7 +1587,7 @@ function qaAdd(cid){
   var s=sid2(cid);
   var name=document.getElementById('qa-n-'+s).value.trim();
   var cat=document.getElementById('qa-c-'+s).value.trim();
-  var price=parseFloat(document.getElementById('qa-p-'+s).value);
+  var price=parsePrice(document.getElementById('qa-p-'+s).value);
   var unit=document.getElementById('qa-u-'+s).value.trim()||'numune';
   var notes=document.getElementById('qa-no-'+s).value.trim();
   var kwg=document.getElementById('qa-k-'+s).value.trim();
@@ -1472,7 +1651,7 @@ function editLink(btn,cid,field){
   inp.className='cl-inp';inp.type='text';inp.value=cur;inp.placeholder='https://...';
   var commit=function(){
     var val=inp.value.trim();
-    if(!pCE[cid])pCE[cid]={};pCE[cid][field]=val;
+    if(val!==cur){if(!pCE[cid])pCE[cid]={};pCE[cid][field]=val;}
     inp.remove();
     /* refresh link display */
     var a=row.querySelector('a');var span=row.querySelector('span');
@@ -1482,7 +1661,7 @@ function editLink(btn,cid,field){
     }else{
       if(a){var ns=document.createElement('span');ns.style.cssText='color:var(--muted);font-style:italic';ns.textContent='—';a.replaceWith(ns);}
     }
-    updApvBtn();
+    updApvBtn();updCtrApvBtn(cid);
   };
   inp.onblur=commit;inp.onkeydown=function(e){if(e.key==='Enter')inp.blur();if(e.key==='Escape'){inp.value=cur;inp.blur();}};
   btn.insertAdjacentElement('beforebegin',inp);inp.focus();inp.select();
@@ -1551,8 +1730,9 @@ function renderClassify(){
       }
     });
   });
-  if(!ug.length){el.innerHTML='<div class="ok-box">✅ Tüm analizler bir karşılaştırma grubuna atanmış.</div>';return;}
-  var html='<div class="tb" style="margin-bottom:14px;"><div class="tb-l">'
+  var html=oldGroupsHtml();
+  if(!ug.length){el.innerHTML=html+'<div class="ok-box">✅ Tüm analizler bir karşılaştırma grubuna atanmış.</div>';return;}
+  html+='<div class="tb" style="margin-bottom:14px;"><div class="tb-l">'
     +'<span style="font-size:13px;font-weight:600;">'+ug.length+' analiz sınıflandırma bekliyor</span>'
     +'<input class="s-inp" id="clsSearch" placeholder="Ara..." oninput="filterCls()" style="width:160px;">'
     +'</div><div class="tb-r">'
@@ -1569,6 +1749,32 @@ function renderClassify(){
   });
   html+='</tbody></table></div>';
   el.innerHTML=html;
+}
+/* Groups that analyses still use although they are not in the group list any more */
+function oldGroups(){
+  var use=groupUse();
+  return Object.keys(use).filter(function(g){return cats.indexOf(g)===-1;})
+    .sort(function(a,b){return use[b]-use[a];}).map(function(g){return{name:g,n:use[g],to:currentGroup(g)};});
+}
+function oldGroupsHtml(){
+  var list=oldGroups();if(!list.length)return'';
+  return'<div class="warn-box" style="margin-bottom:12px;"><strong>⚠️ '+list.reduce(function(s,g){return s+g.n;},0)+' analiz, listenizde olmayan '+list.length+' eski grup adını kullanıyor.</strong><br>'
+    +'Uygulama yalnızca grup adı birebir aynı olan analizleri karşılaştırır; bu yüzden aynı analizler ayrı gruplarda kalıyor. Hedef grubu kontrol edip birleştirin.</div>'
+    +'<div class="tw" style="margin-bottom:18px;"><table><thead><tr><th>Eski Grup</th><th>Analiz</th><th>Birleştirilecek Grup</th><th></th></tr></thead><tbody>'
+    +list.map(function(g,i){return'<tr><td style="font-weight:500;">'+esc(g.name)+'</td><td>'+g.n+'</td>'
+      +'<td><input list="kwDl" class="s-inp" id="og-'+i+'" style="width:100%;min-width:220px;" placeholder="Grup seçin..." value="'+esc(g.to||'')+'"></td>'
+      +'<td style="white-space:nowrap;"><button class="btn btn-p btn-sm" onclick="mergeOld(\''+esc(jsS(g.name))+'\',\'og-'+i+'\')">Birleştir</button> '
+      +'<button class="btn btn-ghost btn-sm" title="Bu grubu olduğu gibi listeye ekle" onclick="keepOld(\''+esc(jsS(g.name))+'\')">Listeye ekle</button></td></tr>';}).join('')
+    +'</tbody></table></div>';
+}
+function mergeOld(from,inputId){
+  var to=document.getElementById(inputId).value.trim();
+  if(cats.indexOf(to)===-1){alert('Listedeki gruplardan birini seçin.');return;}
+  moveGroup(from,to);renderClassify();
+}
+function keepOld(g){
+  cats.push(g);kwGrps[g]=[];pKwNew.push(g);
+  buildDLs();tabStale.catalog=tabStale.changes=true;updApvBtn();renderClassify();
 }
 function filterCls(){
   var q=document.getElementById('clsSearch').value.toLowerCase();
@@ -1619,10 +1825,10 @@ function autoClassify(){
   centers.forEach(function(c){
     getA(c.id).forEach(function(a){
       if(a.keyword_group)return;
-      var nl=a.name.toLowerCase();
+      var nl=a.name.toLocaleLowerCase('tr-TR');
       for(var g in kmap){
         if(kmap[g].some(function(kw){return nl.includes(kw);})){
-          addKwG(a.name,g,c.id);n++;break;
+          var now=currentGroup(g);if(now){setGroup(c.id,a,now);n++;}break;
         }
       }
     });
@@ -1647,7 +1853,7 @@ function openDup(cid,pid){
 function confirmDup(){
   if(!dupSrc)return;
   var tcid=document.getElementById('dupCtr').value;
-  var price=parseFloat(document.getElementById('dupPrice').value);
+  var price=parsePrice(document.getElementById('dupPrice').value);
   var a=dupSrc.a;
   var entry=Object.assign({},a,{price:isNaN(price)||price<=0?a.price:price,currency:document.getElementById('dupCur').value,manual:true});
   if(!pA[tcid])pA[tcid]=[];pA[tcid].push(entry);
@@ -1672,7 +1878,7 @@ function parsePaste(){
   if(!txt){document.getElementById('pastePrev').innerHTML='';document.getElementById('pasteOkBtn').disabled=true;return;}
   txt.split('\n').forEach(function(line){
     var cols=line.split('\t');if(!cols[0]||!cols[0].trim())return;
-    var name=cols[0].trim();var price=parseFloat((cols[1]||'').replace(/[^0-9.,]/g,'').replace(',','.'));
+    var name=cols[0].trim();var price=parsePrice(cols[1]);
     pasteRows.push({name:name,price:isNaN(price)?0:price,unit:(cols[2]||'numune').trim()||'numune',category:(cols[3]||'').trim(),notes:(cols[4]||'').trim(),currency:'TRY',manual:true});
   });
   if(!pasteRows.length){err.textContent='Geçerli satır bulunamadı.';err.style.display='block';document.getElementById('pasteOkBtn').disabled=true;return;}
@@ -1708,7 +1914,7 @@ function copyFrom(){
   if(!a){alert('Analiz bulunamadı.');return;}
   document.getElementById('addName').value=a.name;
   document.getElementById('addCat').value=a.category||'';
-  document.getElementById('addPrice').value=a.price||'';
+  document.getElementById('addPrice').value=priceInput(a.price);
   document.getElementById('addUnit').value=a.unit||'numune';
   document.getElementById('addNote').value=a.notes||'';
   if(a.keyword_group)document.getElementById('addKwg').value=a.keyword_group;
@@ -1719,7 +1925,7 @@ function submitAdd(){
   var name=document.getElementById('addName').value.trim();
   var cat=document.getElementById('addCat').value.trim();
   var kwg=document.getElementById('addKwg').value.trim();
-  var price=parseFloat(document.getElementById('addPrice').value);
+  var price=parsePrice(document.getElementById('addPrice').value);
   var cur=document.getElementById('addCur').value;
   var unit=document.getElementById('addUnit').value.trim()||'numune';
   var notes=document.getElementById('addNote').value.trim();
@@ -1777,138 +1983,71 @@ function applyBatch(){
 /* ═══ ADD CENTER ═════════════════════════════════════════════════════════════ */
 function openAddCtrModal(){
   ['acName','acId','acUni','acCity','acUrl','acPurl'].forEach(function(id){document.getElementById(id).value='';});
-  document.getElementById('acMonths').value='1,6,12';
-  document.getElementById('acMethod').value='manual';
+  document.getElementById('acMethod').value='auto';
   document.getElementById('acErr').style.display='none';
   showModal('ctrOv');
 }
-function acAutoId(){
-  var id=document.getElementById('acName').value.trim().toLowerCase().split(/\s+/).join('_')
-    .replace(/ğ/g,'g').replace(/ü/g,'u').replace(/ş/g,'s').replace(/ı/g,'i')
-    .replace(/ö/g,'o').replace(/ç/g,'c').replace(/[^a-z0-9_]/g,'_')
-    .replace(/_+/g,'_').replace(/^_|_$/g,'');
-  document.getElementById('acId').value=id;
+function toId(s){
+  /* Turkish lowercasing first: "İ".toLowerCase() would leave a stray combining dot */
+  return s.trim().toLocaleLowerCase('tr-TR').replace(/[ğüşıöçâîû]/g,function(ch){return'gusiocaiu'['ğüşıöçâîû'.indexOf(ch)];})
+    .replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
 }
+function acAutoId(){document.getElementById('acId').value=toId(document.getElementById('acName').value);}
+
 async function submitCtr(){
-  console.log('[submitCtr] start');
-  if(!tok){hideModal('ctrOv');openTokModal(submitCtr);return;}
-  var name=document.getElementById('acName').value.trim();
-  var id=document.getElementById('acId').value.trim().toLowerCase();
-  var err=document.getElementById('acErr');
-  if(!name){err.textContent='Merkez adı gereklidir.';err.style.display='block';return;}
-  if(!id||!/^[a-z0-9_]+$/.test(id)){err.textContent='Geçersiz ID. Sadece küçük harf, rakam, alt çizgi.';err.style.display='block';return;}
-  if(centers.some(function(c){return c.id===id;})){err.textContent='Bu ID zaten kullanımda.';err.style.display='block';return;}
-  var months=document.getElementById('acMonths').value.split(',').map(function(m){return parseInt(m.trim(),10);}).filter(function(m){return!isNaN(m)&&m>=1&&m<=12;});
-  var btn=document.querySelector('#ctrOv .btn-p');btn.disabled=true;btn.textContent='⏳ Kaydediliyor...';
-  err.style.display='none';
-  function fail(msg){
-    console.error('[submitCtr]',msg);
-    err.innerHTML='<strong>Hata:</strong> '+msg+'<br><small>Konsol detaylar için F12.</small>';
-    err.style.display='block';
-    btn.disabled=false;btn.textContent='Kaydet';
-  }
+  if(!tok){hideModal('ctrOv');openTokModal(function(){showModal('ctrOv');submitCtr();});return;}
+  function val(f){return document.getElementById(f).value.trim();}
+  var err=document.getElementById('acErr'),btn=document.querySelector('#ctrOv .btn-p');
+  function fail(msg){err.textContent=msg;err.style.display='block';btn.disabled=false;btn.textContent='Kaydet';}
+  var name=val('acName'),id=val('acId'),url=val('acUrl'),purl=val('acPurl'),method=val('acMethod');
+  if(!name)return fail('Merkez adı gereklidir.');
+  if(!/^[a-z0-9_]+$/.test(id))return fail('Geçersiz ID. Sadece küçük harf (a-z), rakam ve alt çizgi kullanın.');
+  if([url,purl].some(function(u){return u&&!/^https?:\/\/[^\s]+\.[^\s]+$/.test(u);}))return fail('Linkler https:// ile başlamalı.');
+  if(method==='auto')method=!purl?'manual':/\.pdf([?#]|$)/i.test(purl)?'html_then_pdf':'html_table';
+  if(method!=='manual'&&!purl)return fail('Fiyatların okunabilmesi için Fiyat Listesi URL gerekli.');
+  err.style.display='none';btn.disabled=true;btn.textContent='⏳ Kaydediliyor...';
   try{
-    var nc={id:id,name:name,
-      university:document.getElementById('acUni').value.trim(),
-      city:document.getElementById('acCity').value.trim(),
-      url:document.getElementById('acUrl').value.trim(),
-      pricing_url:document.getElementById('acPurl').value.trim(),
-      fetch_method:document.getElementById('acMethod').value,
-      check_months:months.length?months:[1,6,12],
-      active:true,reference:false};
-    console.log('[submitCtr] new center:',nc);
+    /* centers.json is written LAST: until then the center does not exist, so a
+       failed attempt can simply be repeated. */
+    var list=await apiFetch('data/centers.json');
+    if(!list)return fail('data/centers.json bulunamadı.');
+    if(list.content.some(function(c){return c.id===id;}))return fail('Bu ID zaten kullanımda.');
 
-    /* Step 1: Always re-fetch latest centers.json SHA (defensive against stale state) */
-    console.log('[submitCtr] re-fetching centers.json SHA...');
-    var freshCtx=await apiRead(STAGING,'data/centers.json').catch(function(){return null;});
-    if(!freshCtx)freshCtx=await apiRead(MAIN,'data/centers.json').catch(function(){return null;});
-    if(!freshCtx){fail('data/centers.json okunamadı. Token veya bağlantı kontrolü yapın.');return;}
-    var existingCenters=Array.isArray(freshCtx.content)?freshCtx.content:[];
-    /* Double-check duplicate against fresh data */
-    if(existingCenters.some(function(c){return c.id===id;})){fail('Bu ID staging/main\'de zaten var.');return;}
-    var updated=existingCenters.concat([nc]);
-    console.log('[submitCtr] writing centers.json with SHA',freshCtx.sha);
-    var wr=await apiWrite('data/centers.json',updated,freshCtx.sha,'feat: yeni merkez — '+name);
-    if(wr&&wr.content)ctxSha=wr.content.sha;
-    console.log('[submitCtr] centers.json OK, new SHA',ctxSha);
+    var old=await apiFetch('data/analyses/'+id+'.json');
+    var kept=old&&old.content.analyses?old.content.analyses.length:0;
+    if(kept&&!confirm('"'+id+'" daha önce silinmiş bir merkez; '+kept+' analizi arşivde duruyor.\n\nBu analizlerle geri getirilsin mi?\n(İptal: farklı bir ID seçebilirsiniz.)'))
+      return fail('Bu ID arşivdeki bir merkeze ait. Farklı bir ID yazın.');
+    if(!old)await apiWrite('data/analyses/'+id+'.json',{center_id:id,center_name:name,last_updated:today(),source_url:purl||url,analyses:[]},null,'feat: analyses — '+name);
+    if(!await apiFetch('data/overrides/'+id+'.json'))
+      await apiWrite('data/overrides/'+id+'.json',{center_id:id,center_name:name,overrides:[]},null,'feat: overrides — '+name);
 
-    /* Step 2: config/centers.json (best-effort, doesn't fail the whole flow) */
-    try{
-      console.log('[submitCtr] updating config/centers.json...');
-      var cfgF=await apiRead(STAGING,'config/centers.json').catch(function(){return null;});
-      if(!cfgF)cfgF=await apiRead(MAIN,'config/centers.json').catch(function(){return null;});
-      if(cfgF&&cfgF.content){
-        var cfgArr=Array.isArray(cfgF.content)?cfgF.content:[];
-        if(!cfgArr.some(function(x){return x.id===id;})){
-          cfgArr=cfgArr.concat([{id:id,name:name,
-            university:nc.university||'',city:nc.city||'',
-            url:nc.url||'',pricing_url:nc.pricing_url||null,
-            fetch_method:'manual',active:true,reference:false,
-            check_months:[12,1,2,5,6,7]}]);
-          var wc=await apiWrite('config/centers.json',cfgArr,cfgF.sha,'feat: register manual center — '+name);
-          if(wc&&wc.content)cfgCtxSha=wc.content.sha;
-          console.log('[submitCtr] config/centers.json updated');
-        }
-      } else {
-        console.warn('[submitCtr] config/centers.json not readable, skipping');
-      }
-    }catch(cfgErr){console.warn('[submitCtr] config write skipped:',cfgErr.message);}
+    var cfg=await apiUpdate('config/centers.json',function(arr){
+      if(!arr)throw new Error('config/centers.json bulunamadı.');
+      var prev=arr.find(function(c){return c.id===id;})||{};
+      /* A center that once had its own reader keeps it */
+      var own=prev.fetch_method&&['manual','html_table','html_then_pdf','html_dynamic'].indexOf(prev.fetch_method)===-1;
+      var entry=Object.assign({reference:false},prev,{id:id,name:name,university:val('acUni'),city:val('acCity'),
+        url:url,pricing_url:purl||null,fetch_method:own&&method!=='manual'?prev.fetch_method:method,active:true});
+      return arr.filter(function(c){return c.id!==id;}).concat([entry]);
+    },'feat: merkez tanımı — '+name);
+    cfgMap=byId(cfg.content);
 
-    /* Step 3: Create analyses file (may already exist if previous attempt partially succeeded) */
-    var today=new Date().toISOString().slice(0,10);
-    var analysesContent={center_id:id,center_name:name,last_updated:today,source_url:nc.pricing_url||nc.url,analyses:[]};
-    console.log('[submitCtr] creating analyses file...');
-    try{
-      await apiWrite('data/analyses/'+id+'.json',analysesContent,null,'feat: analyses — '+name);
-    }catch(aErr){
-      /* If file exists (422), fetch SHA and try update instead */
-      console.warn('[submitCtr] analyses create failed, retry with SHA:',aErr.message);
-      var existA=await apiRead(STAGING,'data/analyses/'+id+'.json').catch(function(){return null;});
-      if(existA&&existA.sha){
-        await apiWrite('data/analyses/'+id+'.json',analysesContent,existA.sha,'feat: analyses — '+name);
-      } else {
-        throw aErr;
-      }
-    }
+    var nc={id:id,name:name,university:val('acUni'),city:val('acCity'),url:url,pricing_url:purl,
+      fetch_method:cfgMap[id].fetch_method,active:true,reference:false,analysis_count:kept,last_updated:today()};
+    await apiUpdate('data/centers.json',function(arr){
+      return(arr||[]).filter(function(c){return c.id!==id;}).concat([nc]);
+    },'feat: yeni merkez — '+name);
 
-    /* Step 4: Create overrides file */
-    var overridesContent={center_id:id,center_name:name,overrides:[]};
-    console.log('[submitCtr] creating overrides file...');
-    try{
-      await apiWrite('data/overrides/'+id+'.json',overridesContent,null,'feat: overrides — '+name);
-    }catch(oErr){
-      console.warn('[submitCtr] overrides create failed, retry with SHA:',oErr.message);
-      var existO=await apiRead(STAGING,'data/overrides/'+id+'.json').catch(function(){return null;});
-      if(existO&&existO.sha){
-        await apiWrite('data/overrides/'+id+'.json',overridesContent,existO.sha,'feat: overrides — '+name);
-      } else {
-        throw oErr;
-      }
-    }
-
-    /* Step 5: Update in-memory state */
     centers.push(nc);
-    var sf=await apiRead(STAGING,'data/analyses/'+id+'.json').catch(function(){return null;});
-    if(sf){sMap[id]=sf;sf.content.analyses.forEach(function(a,i){a._pid=id+'_'+i;a._isOv=false;});}
-    var ovF=await apiRead(STAGING,'data/overrides/'+id+'.json').catch(function(){return null;});
-    if(ovF)ovMap[id]=ovF;
-    mMap[id]={analyses:[]};
-
-    /* Step 6: Trigger merge (non-blocking on failure) */
-    try{await triggerMerge();console.log('[submitCtr] merge triggered');}
-    catch(me){console.warn('[submitCtr] merge skipped:',me.message);}
-
-    /* Step 7: Update UI */
-    hideModal('ctrOv');
-    buildDLs();renderCatalog();renderCenters();updSum();
-    console.log('[submitCtr] success — center added:',id);
-    setTimeout(function(){var el=document.querySelector('[data-cid="'+id+'"]');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});},150);
-    btn.disabled=false;btn.textContent='Kaydet';
-  }catch(e){
-    fail(e.message||String(e));
-  }
+    sMap[id]=await apiFetch('data/analyses/'+id+'.json');
+    ovMap[id]=await apiFetch('data/overrides/'+id+'.json');
+    var pub=await apiRead(MAIN,'data/analyses/'+id+'.json');mMap[id]=pub?pub.content:{analyses:[]};
+    stampPids(id);
+    hideModal('ctrOv');btn.disabled=false;btn.textContent='Kaydet';
+    renderAll();
+    if(method!=='manual'&&!scanJob&&confirm(name+' kaydedildi.\n\nFiyatları şimdi siteden okunsun mu?'))startScan([id]);
+  }catch(e){fail('Kaydedilemedi: '+e.message+' — tekrar deneyebilirsiniz.');}
 }
-
 
 /* ═══ CENTERS TAB ══════════════════════════════════════════════════════════════════════════════ */
 function renderCenters(){
@@ -1918,6 +2057,7 @@ function renderCenters(){
     +'<th style="min-width:160px">Merkez Adı</th>'
     +'<th>Üniversite</th>'
     +'<th>Şehir</th>'
+    +'<th style="min-width:190px">Son Tarama</th>'
     +'<th>Web URL</th>'
     +'<th>Fiyat URL</th>'
     +'<th style="text-align:center">Durum</th>'
@@ -1943,6 +2083,7 @@ function renderCenters(){
       +'<div style="font-size:10px;color:var(--muted)">'+esc(c.id)+'</div></td>'
       +'<td class="ed" onclick="edCtr(this,\''+jsS(c.id)+'\',\'university\')">'+esc(uni||'—')+'</td>'
       +'<td class="ed" onclick="edCtr(this,\''+jsS(c.id)+'\',\'city\')">'+esc(city||'—')+'</td>'
+      +'<td>'+scanText(c.id)+'<div style="margin-top:4px">'+scanBtn(c.id)+'</div></td>'
       +'<td class="ed" onclick="edCtr(this,\''+jsS(c.id)+'\',\'url\')" title="'+esc(url)+'">'
       +(url?'<a href="'+esc(url)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="font-size:11px;color:var(--p)">'+esc(url.replace(/^https?:\/\//,'').substring(0,30))+(url.replace(/^https?:\/\//,'').length>30?'…':'')+'</a>':'<span style="color:var(--muted)">—</span>')
       +'</td>'
@@ -2012,16 +2153,14 @@ function migrateOverrides(cid){
   .then(function(wa){
     sMap[cid]={content:ncA,sha:wa&&wa.content?wa.content.sha:sf?sf.sha:null};
     sMap[cid].content.analyses.forEach(function(a,i){a._pid=cid+'_'+i;a._isOv=false;});
-    mMap[cid]=ncA;
     var clearOv=Object.assign({},ov.content,{overrides:[]});
     return apiWrite('data/overrides/'+cid+'.json',clearOv,ov.sha,'migrate: clear overrides '+(c?c.name:cid))
     .then(function(wo){
       ovMap[cid]={content:clearOv,sha:wo&&wo.content?wo.content.sha:ov.sha};
-      return triggerMerge();
     });
   })
   .then(function(){
-    renderCenters();renderCatalog();updSum();
+    renderAll();
     alert(toMove.length+' analiz taşındı.'+(skipped?' '+skipped+' adet zaten mevcut, atladı.':''));
   })
   .catch(function(e){
@@ -2161,21 +2300,17 @@ async function diagnoseToken(){
     }
   }catch(e){log.push('3. ✗ Bağlantı hatası: '+e.message);}
   log.push('');
-  /* 4. Try actual dispatch as a dry-run probe */
+  /* 4. Permission check only: the branch does not exist, so nothing can start */
   try{
     var r4=await fetch('https://api.github.com/repos/'+REPO+'/actions/workflows/merge-staging.yml/dispatches',
       {method:'POST',headers:Object.assign({},gh(),{'Content-Type':'application/json'}),
-       body:JSON.stringify({ref:'main',inputs:{message:'teşhis testi'}})});
-    log.push('4. Workflow dispatch testi: '+r4.status);
-    if(r4.status===204){
-      log.push('   ✓ Dispatch BAŞARILI! Asıl publish artık çalışmalı.');
-      log.push('   (Test merge\'i Actions sekmesinden iptal edebilirsiniz.)');
-    } else {
+       body:JSON.stringify({ref:'teshis-olmayan-dal'})});
+    log.push('4. Workflow başlatma yetkisi: '+r4.status);
+    if(r4.status===422)log.push('   ✓ Yetki var — yayınlama ve tarama çalışır. (Hiçbir şey yayınlanmadı.)');
+    else{
       var ed4=await r4.json().catch(function(){return{};});
       log.push('   ✗ Hata: '+(ed4.message||'HTTP '+r4.status));
-      if(r4.status===403)log.push('   → Token\'da workflow scope eksik veya repo erişim yok');
-      if(r4.status===404)log.push('   → Workflow main branch\'de bulunamadı VEYA repo erişim yok');
-      if(r4.status===422)log.push('   → Workflow\'da workflow_dispatch trigger yok VEYA ref hatalı');
+      if(r4.status===403||r4.status===404)log.push('   → Token\'da workflow yetkisi eksik veya repo erişimi yok');
     }
   }catch(e){log.push('4. ✗ Bağlantı hatası: '+e.message);}
   log.push('');
@@ -2280,15 +2415,12 @@ async function checkTokenHealth(){
     }
   }catch(e){console.warn('[checkTokenHealth]',e);}
 }
-async function checkStagingDrift(){
-  var el=document.getElementById('driftBadge');if(!el||!tok)return;
-  try{var r=await fetch('https://api.github.com/repos/'+REPO+'/compare/main...staging',{headers:gh()});
-    if(!r.ok){el.style.display='none';return;}
-    var d=await r.json();var ahead=d.ahead_by||0;
-    el.style.display='block';
-    el.innerHTML=ahead>0?'⚠️ <strong>'+ahead+' onaylanmamış commit</strong>':'✓ Staging güncel.';
-    el.style.color=ahead>0?'#d97706':'#16a34a';
-  }catch(e){el.style.display='none';}
+function checkStagingDrift(){
+  var el=document.getElementById('driftBadge');if(!el)return;
+  var n=centers.filter(function(c){return ctrHasWork(c.id);}).length;
+  el.style.display='block';
+  el.innerHTML=n?'⚠️ <strong>'+n+' merkezde yayınlanmamış değişiklik var</strong>':'✓ Her şey yayında.';
+  el.style.color='#fff';
 }
 function showApprovePreview(){
   if(!tok){openTokModal(showApprovePreview);return;}
@@ -2344,22 +2476,25 @@ function openHardDelete(cid){
 }
 async function confirmHardDelete(){
   if(document.getElementById('delCtrConfirmInput').value.trim()!==_delCtrId){alert('Merkez ID eşleşmedi.');return;}
-  var cid=_delCtrId;var c=centers.find(function(x){return x.id===cid;});
+  if(!tok){hideModal('delCtrOv');openTokModal(function(){showModal('delCtrOv');confirmHardDelete();});return;}
+  var cid=_delCtrId,name=ctrName(cid);
   var btn=document.getElementById('delCtrConfirmBtn');btn.disabled=true;btn.textContent='...';
   try{
-    var newC=centers.filter(function(x){return x.id!==cid;});
-    var wc=await apiWrite('data/centers.json',newC,ctxSha,'feat: merkez silindi — '+cid);
-    if(wc&&wc.content)ctxSha=wc.content.sha;
-    var cfgF=await apiRead(STAGING,'config/centers.json').catch(function(){return null;})
-      ||await apiRead(MAIN,'config/centers.json').catch(function(){return null;});
-    if(cfgF&&cfgF.content){
-      var wf=await apiWrite('config/centers.json',cfgF.content.filter(function(x){return x.id!==cid;}),cfgF.sha,'feat: merkez silindi — '+cid);
-      if(wf&&wf.content)cfgCtxSha=wf.content.sha;
-    }
-    await triggerMerge();
-    centers=newC;delete sMap[cid];delete mMap[cid];delete ovMap[cid];
-    hideModal('delCtrOv');renderCenters();renderCatalog();renderChanges();updSum();updApvBtn();
-    alert((c?c.name:cid)+' silindi.');
+    /* The tracker's entry is switched off, not removed: re-adding the center restores its reader */
+    var cfg=await apiUpdate('config/centers.json',function(arr){
+      if(!arr)throw new Error('config/centers.json bulunamadı.');
+      return arr.map(function(c){return c.id===cid?Object.assign({},c,{active:false}):c;});
+    },'feat: merkez silindi — '+cid);
+    cfgMap=byId(cfg.content);
+    await apiUpdate('data/centers.json',function(arr){
+      if(!arr)throw new Error('data/centers.json bulunamadı.');
+      return arr.filter(function(c){return c.id!==cid;});
+    },'feat: merkez silindi — '+cid);
+    centers=centers.filter(function(c){return c.id!==cid;});
+    [sMap,mMap,ovMap,pE,pD,pA,pCE,pRej,pAcc,pOrderSnap,selRows].forEach(function(m){delete m[cid];});pOrder.delete(cid);
+    hideModal('delCtrOv');renderAll();renderScan();
+    var req=await triggerMerge('Merkez silindi — '+name,cid);
+    watchPublish(req,name+' silme işlemi',[]);
   }catch(e){alert('Hata: '+e.message);}
   finally{btn.disabled=false;btn.textContent='🗑 Kalıcı Sil';}
 }
@@ -2374,46 +2509,29 @@ async function preflightCheck(){
   }
   if(missing.length)console.warn('[preflight] missing files:',missing);
 }
-var _preApprovalShas={},_revertTimer=null;
-function storePreApprovalShas(){
-  _preApprovalShas={};
-  Object.keys(sMap).forEach(function(cid){if(sMap[cid])_preApprovalShas['a_'+cid]=sMap[cid].sha;});
-  _preApprovalShas._ctxSha=ctxSha;
-}
+var _lastPub=null,_revertTimer=null;  /* {cid, prev: what was on main before} */
 function showRevertBtn(){
   var btn=document.getElementById('revertApvBtn');
   if(!btn){btn=document.createElement('button');btn.id='revertApvBtn';
-    btn.className='btn btn-del';btn.style.marginLeft='6px';btn.onclick=revertLastApproval;
-    var hdr=document.querySelector('.hdr-right');if(hdr)hdr.insertBefore(btn,hdr.firstChild);}
-  btn.textContent='↩ Son Onayı Geri Al';btn.style.display='inline-block';
+    btn.className='btn btn-del';btn.onclick=revertLastApproval;
+    document.querySelector('.hdr-right').insertBefore(btn,document.querySelector('.hdr-right').firstChild);}
+  btn.textContent='↩ '+ctrName(_lastPub.cid)+' yayınını geri al';btn.style.display='inline-block';
   if(_revertTimer)clearTimeout(_revertTimer);
-  _revertTimer=setTimeout(function(){btn.style.display='none';_preApprovalShas={};},30*60*1000);
+  _revertTimer=setTimeout(function(){btn.style.display='none';_lastPub=null;},30*60*1000);
 }
 async function revertLastApproval(){
-  if(!Object.keys(_preApprovalShas).length){alert('Geri alınacak bilgi yok.');return;}
-  if(!confirm('Son onaylama işlemini geri almak istiyor musunuz?'))return;
-  var btn=document.getElementById('revertApvBtn');if(btn){btn.disabled=true;btn.textContent='...';}
-  var errors=[];
+  if(!_lastPub)return;
+  var cid=_lastPub.cid,prev=_lastPub.prev,name=ctrName(cid);
+  if(!confirm(name+' analizleri son yayından önceki haline döndürülüp yayınlanacak. Devam?'))return;
+  var btn=document.getElementById('revertApvBtn');btn.disabled=true;
   try{
-    var proms=[];
-    Object.keys(_preApprovalShas).forEach(function(k){
-      if(!k.startsWith('a_'))return;
-      var cid=k.slice(2);var sha=_preApprovalShas[k];if(!sha||!sMap[cid])return;
-      var curSha=sMap[cid].sha;
-      proms.push(fetch('https://api.github.com/repos/'+REPO+'/git/blobs/'+sha,{headers:gh()})
-        .then(function(r){return r.json();})
-        .then(function(pd){
-          var prev=JSON.parse(decodeURIComponent(escape(atob(pd.content.replace(/\s/g,'')))));
-          return apiWrite('data/analyses/'+cid+'.json',prev,curSha,'revert: son onay geri alındı');
-        }).then(function(wr){if(sMap[cid])sMap[cid].sha=wr&&wr.content?wr.content.sha:sMap[cid].sha;})
-        .catch(function(e){errors.push('analyses/'+cid+': '+e.message);}));
-    });
-    await Promise.all(proms);await triggerMerge();
-    _preApprovalShas={};if(_revertTimer)clearTimeout(_revertTimer);if(btn)btn.style.display='none';
-    buildRKW();buildAllCats();buildDLs();updSum();renderChanges();renderCatalog();renderOverride();updApvBtn();
-    alert('Geri alma tamamlandı.'+(errors.length?'\n\nHatalar:\n'+errors.join('\n'):''));
+    sMap[cid]=await apiUpdate('data/analyses/'+cid+'.json',function(){return copyClean(prev);},'revert: '+name+' son yayını geri alındı');
+    stampPids(cid);dropPend(cid,false);
+    var req=await triggerMerge(name+' son yayını geri alındı',cid);
+    _lastPub=null;btn.style.display='none';
+    renderAll();watchPublish(req,name+' geri alma işlemi',[cid]);
   }catch(e){alert('Hata: '+e.message);}
-  finally{if(btn){btn.disabled=false;btn.textContent='↩ Son Onayı Geri Al';}}
+  finally{btn.disabled=false;}
 }
 /* ═══ APPROVE ════════════════════════════════════════════════════════════════ */
 function approve(){
@@ -2430,10 +2548,14 @@ function approve(){
     if(ec)parts.push(ec+' analiz düzenlendi');
     if(dc)parts.push(dc+' silindi');
     if(ac)parts.push(ac+' manuel eklendi');
+    if((pCE[c.id]&&Object.keys(pCE[c.id]).length)||ctrDirty(c.id))parts.push('merkez bilgisi');
+    var rc=pRej[c.id]?Object.keys(pRej[c.id]).length:0;
+    if(rc)parts.push(rc+' reddedilen (yayınlanmayacak)');
+    var iss=openIssues(c.id);if(iss)parts.push('<span class="ug-warn">⚠️ '+iss+'</span>');
     if(parts.length){
       var detail='';
       if(pE[c.id]){
-        var enames=Object.keys(pE[c.id]);
+        var enames=Object.keys(pE[c.id]).map(function(p){return pidOrig[p]?pidOrig[p].name:p;});
         if(enames.length<=5)
           detail=' <span style="font-size:11px;color:var(--muted);">('+enames.map(function(n){return esc(n.length>30?n.substring(0,28)+'…':n);}).join(', ')+')</span>';
       }
@@ -2450,140 +2572,28 @@ function approve(){
 
 async function doApprove(){
   hideModal('apvOv');
-  var btn=document.getElementById('apvBtn');
+  var btn=document.getElementById('apvBtn'),errors=[];
   btn.disabled=true;btn.textContent='⏳ Kaydediliyor...';
-  var writeErrors=[];
+  async function step(cid,save){try{await save();}catch(e){errors.push(ctrName(cid)+': '+e.message);}}
   try{
-    /* 0. Center edits */
-    if(Object.keys(pCE).length){
-      var uc=centers.map(function(c){var p=pCE[c.id];return p?Object.assign({},c,p):c;});
-      var wc=await apiWrite('data/centers.json',uc,ctxSha,'fix: merkez güncellemesi');
-      if(wc&&wc.content)ctxSha=wc.content.sha;
-      centers=uc;
+    await saveCenterEdits(Object.keys(pCE));
+    var ids=centers.map(function(c){return c.id;});
+    for(var i=0;i<ids.length;i++){
+      var cid=ids[i];
+      if(needsSave(cid))await step(cid,function(){return saveAnalyses(cid);});
+      if(hasPend(cid,true)||(pA[cid]&&pA[cid].length))
+        await step(cid,async function(){await saveOverrides(cid,pA[cid]);delete pA[cid];});
     }
-
-    /* 1. Analyses edits + deletes — update sMap directly, no re-fetch */
-    var pOrderArr=Array.from(pOrder).filter(function(k){return!pE[k]&&!pD[k];});
-    var cids=Object.keys(pE).concat(Object.keys(pD).filter(function(k){return!pE[k];})).concat(pOrderArr);
-    for(var i=0;i<cids.length;i++){
-      var cid=cids[i];var sf=sMap[cid];if(!sf)continue;
-      /* Skip if this center only has override-level edits — handled in section 2a */
-      var hasAnalysisEdit=false;
-      if(pE[cid])Object.keys(pE[cid]).forEach(function(p){if(p.indexOf('_ov_')===-1)hasAnalysisEdit=true;});
-      if(pD[cid])pD[cid].forEach(function(p){if(p.indexOf('_ov_')===-1)hasAnalysisEdit=true;});
-      if(pOrder.has(cid))hasAnalysisEdit=true;
-      if(!hasAnalysisEdit)continue;
-      var newA=sf.content.analyses.slice();
-      /* Apply only analysis-level edits/deletes (override entries handled separately) */
-      if(pE[cid])newA=newA.map(function(a){var p=pE[cid][a._pid];return(p&&a._pid&&a._pid.indexOf('_ov_')===-1)?Object.assign({},a,p):a;});
-      if(pD[cid]&&pD[cid].size)newA=newA.filter(function(a){return!(pD[cid].has(a._pid)&&a._pid&&a._pid.indexOf('_ov_')===-1);});
-      newA=newA.map(function(a){var x=Object.assign({},a);delete x._pid;delete x._isOv;return x;});
-      var nc=Object.assign({},sf.content,{analyses:newA});
-      var cn=centers.find(function(c){return c.id===cid;});
-      var wa=await apiWrite('data/analyses/'+cid+'.json',nc,sf.sha,'fix: panel düzenlemesi — '+(cn?cn.name:cid));
-      sMap[cid]={content:nc,sha:(wa&&wa.content)?wa.content.sha:sf.sha};
-      sMap[cid].content.analyses.forEach(function(a,i){a._pid=cid+'_'+i;});
-      pOrder.delete(cid);delete pOrderSnap[cid];
-    }
-
-    /* 2a. Override edits + deletes (from catalog tab) */
-    btn.textContent='⏳ Manuel girdiler güncelleniyor...';
-    var ovCidsToWrite={};
-    Object.keys(pE).forEach(function(c){
-      Object.keys(pE[c]).forEach(function(p){if(p.indexOf('_ov_')!==-1)ovCidsToWrite[c]=true;});
-    });
-    Object.keys(pD).forEach(function(c){
-      pD[c].forEach(function(p){if(p.indexOf('_ov_')!==-1)ovCidsToWrite[c]=true;});
-    });
-    var ovEditCids=Object.keys(ovCidsToWrite);
-    for(var oi=0;oi<ovEditCids.length;oi++){
-      var ok=ovEditCids[oi];
-      try{
-        var ovf=ovMap[ok];
-        if(!ovf||!ovf.content){continue;}
-        var newOv=ovf.content.overrides.slice();
-        if(pE[ok])newOv=newOv.map(function(a){var p=pE[ok][a._pid];return(p&&a._pid&&a._pid.indexOf('_ov_')!==-1)?Object.assign({},a,p):a;});
-        if(pD[ok])newOv=newOv.filter(function(a){return!(pD[ok].has(a._pid)&&a._pid&&a._pid.indexOf('_ov_')!==-1);});
-        newOv=newOv.map(function(a){var x=Object.assign({},a);delete x._pid;delete x._isOv;return x;});
-        var nco=Object.assign({},ovf.content,{overrides:newOv});
-        var oc=centers.find(function(c){return c.id===ok;});
-        var wro=await apiWrite('data/overrides/'+ok+'.json',nco,ovf.sha,'fix: manuel girdi güncellendi — '+(oc?oc.name:ok));
-        ovMap[ok]={content:nco,sha:(wro&&wro.content)?wro.content.sha:ovf.sha};
-        ovMap[ok].content.overrides.forEach(function(a,i){a._pid=ok+'_ov_'+i;a._isOv=true;});
-      }catch(oe){
-        var ocn=centers.find(function(c){return c.id===ok;});
-        writeErrors.push((ocn?ocn.name:ok)+' override edit: '+oe.message);
-      }
-    }
-
-    /* 2b. Override additions (from Yeni Analiz modal / quick-add) */
-    btn.textContent='⏳ Manuel eklemeler...';
-    var addIds=Object.keys(pA);
-    for(var j=0;j<addIds.length;j++){
-      var acid=addIds[j];var adds=pA[acid];if(!adds.length)continue;
-      var ac=centers.find(function(c){return c.id===acid;});
-      var ex=ovMap[acid];
-      var exOv=(ex&&ex.content&&ex.content.overrides)?ex.content.overrides:[];
-      var nc2={center_id:acid,center_name:ac?ac.name:acid,overrides:exOv.concat(adds)};
-      var wo=await apiWrite('data/overrides/'+acid+'.json',nc2,ex?ex.sha:null,'feat: manuel analiz — '+(ac?ac.name:acid));
-      ovMap[acid]={content:nc2,sha:(wo&&wo.content)?wo.content.sha:(ex?ex.sha:null)};
-      /* Stamp _pid so edits to these overrides work in the same session */
-      ovMap[acid].content.overrides.forEach(function(a,i){a._pid=acid+'_ov_'+i;a._isOv=true;});
-    }
-
-    /* 3. Keyword group structural changes only (renames/deletes/new) */
-    if(pKwR.length||pKwDel.length||pKwNew.length){
-      btn.textContent='⏳ Keyword grupları...';
-      var nkw=JSON.parse(JSON.stringify(kwGrps));
-      pKwR.forEach(function(r){if(nkw[r.from]!==undefined){nkw[r.to]=nkw[r.from];delete nkw[r.from];}});
-      pKwDel.forEach(function(g){delete nkw[g];});
-      pKwNew.forEach(function(g){if(!nkw[g])nkw[g]=[];});
-      var wk=await apiWrite('data/keywords.json',nkw,kwSha,'fix: keyword grubu tanımları');
-      if(wk&&wk.content)kwSha=wk.content.sha;
-      kwGrps=nkw;cats=Object.keys(nkw);buildDLs();
-    }
-
-    /* 4. Merge */
+    await saveGroups();
+    if(errors.length)throw new Error('Bazı merkezler kaydedilemedi, bu yüzden yayınlanmadı:\n'+errors.join('\n'));
     btn.textContent='⏳ Yayınlanıyor...';
-    console.log('[doApprove] triggering merge...');
-    await triggerMerge('İnceleme panelinden onaylandı');
-
-    /* 5. Clear pending, re-render from updated sMap (no loadAll, no stale cache) */
-    pE={};pA={};pD={};pCE={};pKwR=[];pKwDel=[];pKwNew=[];selRows={};
-    pOrder=new Set();pOrderSnap={};
-
-    buildRKW();buildA2C();buildAllCats();buildDLs();
-    updSum();renderChanges();renderCatalog();renderOverride();renderClassify();updApvBtn();
-
-    btn.textContent='✓ Onayla ve Yayınla';btn.disabled=false;
-
-    /* Sync mMap immediately so diff clears without waiting for CDN */
-    centers.forEach(function(c){if(sMap[c.id])mMap[c.id]=sMap[c.id].content;});
-
-    /* Show timing message + auto-refresh after merge completes */
-    document.getElementById('hdrMeta').textContent='Merge başlatıldı. 30-60 saniye içinde main güncellenecek...';
-    document.getElementById('hdrMeta').style.color='#ffe066';
-
-    setTimeout(async function(){
-      try{
-        /* Refresh mMap from newly merged main — clears false "price changed" diffs */
-        var ids=centers.map(function(c){return c.id;});
-        var rs=await Promise.all(ids.map(function(id){
-          return apiRead(MAIN,'data/analyses/'+id+'.json').then(function(r){return[id,r];}).catch(function(){return[id,null];});
-        }));
-        rs.forEach(function(p){if(p[1])mMap[p[0]]=p[1].content||p[1];});
-        renderChanges();updSum();
-        document.getElementById('hdrMeta').textContent='✅ Merge tamamlandı. Main güncellendi.';
-        document.getElementById('hdrMeta').style.color='#aaff88';
-      }catch(e){
-        document.getElementById('hdrMeta').textContent='Merge kontrolü için ↻ Yenile butonuna basın.';
-      }
-    }, 65000);
-
-  }catch(e){
-    alert('Hata: '+e.message);
-    btn.textContent='✓ Onayla ve Yayınla';btn.disabled=false;
-  }
+    var req=await triggerMerge('İnceleme panelinden onaylandı');
+    centers.forEach(function(c){if(sMap[c.id])mMap[c.id]=copyClean(sMap[c.id].content);});
+    mainCtr=byId(copyClean(centers));
+    watchPublish(req,'Tüm değişiklikler',ids);
+  }catch(e){alert('Hata: '+e.message);}
+  btn.textContent='✓ Onayla ve Yayınla';
+  renderAll();
 }
 
 /* ═══ TEST / PREVIEW ════════════════════════════════════════════════════════ */
@@ -2683,98 +2693,24 @@ function collapseAll(){
 /* ═══ PER-CENTER APPROVE ════════════════════════════════════════════════════ */
 async function approveCtr(cid){
   if(!tok){openTokModal(function(){approveCtr(cid);});return;}
-  console.log('[approveCtr]',cid,'start');
-  var c=centers.find(function(x){return x.id===cid;});
-  var btn=document.getElementById('apv-'+sid2(cid));
-  if(btn){btn.disabled=true;btn.textContent='⏳ Kaydediliyor...';}
-  storePreApprovalShas();
+  var name=ctrName(cid),issues=openIssues(cid);
+  if(issues&&!confirm(name+': '+issues+'.\n\nGrubu olmayan analizler uygulamada karşılaştırılamaz. Yine de yayınlansın mı?'))return;
+  document.querySelectorAll('[data-apv="'+cid+'"]').forEach(function(b){b.disabled=true;b.textContent='⏳ Kaydediliyor...';});
   try{
-    var _paClean=(pA[cid]||[]).map(function(a){var x=Object.assign({},a);delete x._pid;delete x._isOv;return x;});
-    var hasAnyChange = (pE[cid]&&Object.keys(pE[cid]).length) || (pD[cid]&&pD[cid].size) || _paClean.length;
-    console.log('[approveCtr]',cid,'paClean='+_paClean.length,'pE='+Object.keys(pE[cid]||{}).length,'pD='+(pD[cid]?pD[cid].size:0));
-
-    if(hasAnyChange){
-      /* Always re-fetch the latest SHA right before writing (defensive) */
-      console.log('[approveCtr]',cid,'fetching latest analyses SHA...');
-      var freshSf=await apiRead(STAGING,'data/analyses/'+cid+'.json').catch(function(){return null;});
-      var sf=freshSf||sMap[cid]||null;
-      if(freshSf){
-        /* Re-stamp pids from fresh content */
-        if(freshSf.content&&freshSf.content.analyses){
-          freshSf.content.analyses.forEach(function(a,i){a._pid=cid+'_'+i;a._isOv=false;});
-        }
-        sMap[cid]=freshSf;
-      }
-
-      var newA=sf&&sf.content&&sf.content.analyses?sf.content.analyses.slice():[];
-      if(pE[cid])newA=newA.map(function(a){var p=pE[cid][a._pid];return p?Object.assign({},a,p):a;});
-      if(pD[cid]&&pD[cid].size)newA=newA.filter(function(a){return!pD[cid].has(a._pid);});
-      newA=newA.map(function(a){var x=Object.assign({},a);delete x._pid;return x;});
-      newA=newA.concat(_paClean);
-
-      var today=new Date().toISOString().slice(0,10);
-      var baseContent=sf&&sf.content?sf.content:{center_id:cid,center_name:c?c.name:cid,last_updated:today,analyses:[]};
-      var nc=Object.assign({},baseContent,{analyses:newA,last_updated:today});
-
-      console.log('[approveCtr]',cid,'writing analyses file ('+newA.length+' total)');
-      var wa;
-      try{
-        wa=await apiWrite('data/analyses/'+cid+'.json',nc,sf?sf.sha:null,'fix: '+(c?c.name:cid)+' güncellendi');
-      }catch(writeErr){
-        /* If write fails because file exists (422) OR sha mismatch, refetch and retry once */
-        console.warn('[approveCtr]',cid,'first write failed:',writeErr.message,'— refetching SHA and retrying');
-        var retrySf=await apiRead(STAGING,'data/analyses/'+cid+'.json').catch(function(){return null;});
-        wa=await apiWrite('data/analyses/'+cid+'.json',nc,retrySf?retrySf.sha:null,'fix: '+(c?c.name:cid)+' güncellendi (retry)');
-      }
-      sMap[cid]={content:nc,sha:(wa&&wa.content)?wa.content.sha:null};
-      sMap[cid].content.analyses.forEach(function(a,i){a._pid=cid+'_'+i;a._isOv=false;});
-      mMap[cid]=nc;
-      console.log('[approveCtr]',cid,'analyses written OK');
-    }
-
-    /* Override edits/deletes for this center */
-    var hasOvEdit=false;
-    if(pE[cid])Object.keys(pE[cid]).forEach(function(p){if(p.indexOf('_ov_')!==-1)hasOvEdit=true;});
-    if(pD[cid])pD[cid].forEach(function(p){if(p.indexOf('_ov_')!==-1)hasOvEdit=true;});
-    if(hasOvEdit){
-      var ovfC=ovMap[cid]||(await apiRead(STAGING,'data/overrides/'+cid+'.json').catch(function(){return null;}));
-      if(ovfC&&ovfC.content){
-        var newOvC=ovfC.content.overrides.slice();
-        if(pE[cid])newOvC=newOvC.map(function(a){var p=pE[cid][a._pid];return(p&&a._pid&&a._pid.indexOf('_ov_')!==-1)?Object.assign({},a,p):a;});
-        if(pD[cid])newOvC=newOvC.filter(function(a){return!(pD[cid].has(a._pid)&&a._pid&&a._pid.indexOf('_ov_')!==-1);});
-        newOvC=newOvC.map(function(a){var x=Object.assign({},a);delete x._pid;delete x._isOv;return x;});
-        var ncoC=Object.assign({},ovfC.content,{overrides:newOvC});
-        var wroC=await apiWrite('data/overrides/'+cid+'.json',ncoC,ovfC.sha,'fix: manuel girdi güncellendi — '+(c?c.name:cid));
-        ovMap[cid]={content:ncoC,sha:(wroC&&wroC.content)?wroC.content.sha:ovfC.sha};
-        ovMap[cid].content.overrides.forEach(function(a,i){a._pid=cid+'_ov_'+i;a._isOv=true;});
-      }
-    }
-
-    /* Trigger merge (workflow_dispatch with fallback to direct merge) */
-    console.log('[approveCtr]',cid,'triggering merge...');
-    try{
-      await triggerMerge((c?c.name:cid)+' analiz güncellemesi');
-      console.log('[approveCtr]',cid,'merge triggered OK');
-    }catch(mergeErr){
-      console.error('[approveCtr]',cid,'merge failed:',mergeErr.message);
-      /* Don't undo the staging write — just report */
-      alert('Staging başarıyla güncellendi, fakat main\'e merge başlatılamadı:\n\n'+mergeErr.message
-        +'\n\nDeğişiklikler staging branch\'inde kayıtlı. Actions sekmesinden manuel olarak Merge Staging to Main workflow\'unu çalıştırabilirsiniz.');
-    }
-
-    delete pE[cid];delete pD[cid];delete pA[cid];if(pCE[cid])delete pCE[cid];
-    pOrder.delete(cid);delete pOrderSnap[cid];
-    buildRKW();buildAllCats();buildDLs();
-    updSum();renderChanges();renderCatalog();renderOverride();updApvBtn();
-    showRevertBtn();checkStagingDrift();
-    document.getElementById('hdrMeta').textContent=(c?c.name:cid)+' yayınlandı. Main 30-60 sn içinde güncellenecek.';
-    document.getElementById('hdrMeta').style.color='#aaff88';
-    console.log('[approveCtr]',cid,'DONE');
+    var prev=mainCtr&&mainCtr[cid]&&mMap[cid]?copyClean(mMap[cid]):null;
+    await saveCenterEdits([cid]);
+    await saveGroups();
+    if(needsSave(cid)||(pA[cid]&&pA[cid].length)){await saveAnalyses(cid,pA[cid]);delete pA[cid];}
+    if(hasPend(cid,true))await saveOverrides(cid);
+    var req=await triggerMerge(name+' analiz güncellemesi',cid);
+    if(prev){_lastPub={cid:cid,prev:prev};showRevertBtn();}
+    if(sMap[cid])mMap[cid]=copyClean(sMap[cid].content);
+    if(mainCtr)mainCtr[cid]=copyClean(centers.find(function(c){return c.id===cid;}));
+    watchPublish(req,name,[cid]);
   }catch(e){
-    console.error('[approveCtr]',cid,'FAILED:',e);
-    alert('Hata ('+cid+'): '+e.message+'\n\nKonsol detayları: F12');
-    if(btn){btn.disabled=false;btn.textContent='✓ Bu Merkezi Yayınla';}
+    alert(name+' yayınlanamadı.\n\n'+e.message);
   }
+  renderAll();
 }
 
 /* ═══ BACKUP / EXPORT / IMPORT ══════════════════════════════════════════════ */
@@ -2820,29 +2756,24 @@ async function importBackup(){
     var ids=Object.keys(bundle.analyses);total=ids.length;
     /* Write centers.json */
     if(bundle.centers){
-      var csha=ctxSha;
-      var wr=await apiWrite('data/centers.json',bundle.centers,csha,'restore: centers');
-      if(wr&&wr.content)ctxSha=wr.content.sha;
+      await apiUpdate('data/centers.json',function(){return bundle.centers;},'restore: centers');
     }
     /* Write keywords.json */
     if(bundle.keywords){
-      var wr2=await apiWrite('data/keywords.json',bundle.keywords,kwSha,'restore: keywords');
-      if(wr2&&wr2.content)kwSha=wr2.content.sha;
+      await apiUpdate('data/keywords.json',function(){return bundle.keywords;},'restore: keywords');
     }
     /* Write each analyses file */
     for(var i=0;i<ids.length;i++){
-      var cid=ids[i];var content=bundle.analyses[cid];
-      var existingSha=sMap[cid]?sMap[cid].sha:null;
+      var cid=ids[i];
       status.textContent='Geri yükleniyor: '+(i+1)+'/'+total+' — '+cid;
-      await apiWrite('data/analyses/'+cid+'.json',content,existingSha,'restore: analyses '+cid);
+      await apiUpdate('data/analyses/'+cid+'.json',function(){return bundle.analyses[cid];},'restore: analyses '+cid);
       done++;
     }
     /* Write each overrides file */
     var ovIds=Object.keys(bundle.overrides||{});
     for(var j=0;j<ovIds.length;j++){
-      var ocid=ovIds[j];var ocontent=bundle.overrides[ocid];
-      var ovSha=ovMap[ocid]?ovMap[ocid].sha:null;
-      await apiWrite('data/overrides/'+ocid+'.json',ocontent,ovSha,'restore: overrides '+ocid);
+      var ocid=ovIds[j];
+      await apiUpdate('data/overrides/'+ocid+'.json',function(){return bundle.overrides[ocid];},'restore: overrides '+ocid);
     }
     status.textContent='✅ Geri yükleme tamamlandı: '+done+' analiz dosyası yüklendi. Yenileniyor...';
     setTimeout(loadAll,1500);
@@ -2884,8 +2815,7 @@ function updCtrApvBtn(cid){
   var btn=document.getElementById('apv-'+sid2(cid));
   if(!btn)return;
   var hasE=(pE[cid]&&Object.keys(pE[cid]).length>0)||(pD[cid]&&pD[cid].size>0);
-  var d=getDiff(cid);
-  var show=hasE||d.added.length||d.deleted.length||d.changed.length||pOrder.has(cid);
+  var show=ctrHasWork(cid);
   btn.style.display=show?'':'none';
   /* Update the pending count label if the pend bar exists */
   if(hasE){
@@ -2910,9 +2840,9 @@ function togRej(cid,name,type){
 function rejectCenter(cid){
   var d=getDiff(cid);
   if(!pRej[cid])pRej[cid]={};
-  d.added.forEach(function(a){pRej[cid][a.name]='add';});
+  d.added.forEach(function(a){pRej[cid][origName(a)]='add';});
   d.deleted.forEach(function(a){pRej[cid][a.name]='del';});
-  d.changed.forEach(function(a){pRej[cid][a.name]='chg';});
+  d.changed.forEach(function(a){pRej[cid][origName(a)]='chg';});
   renderChanges();
 }
 function restoreCenter(cid){
@@ -2923,85 +2853,141 @@ function clearRej(){
   pRej={};
   renderChanges();
 }
+/* Staging goes back to the published values. Nothing needs publishing for that,
+   and changes that were not rejected stay pending. */
 async function applyRejections(){
   if(!tok){openTokModal(applyRejections);return;}
-  var total=Object.keys(pRej).reduce(function(s,cid){return s+Object.keys(pRej[cid]||{}).length;},0);
+  var cids=Object.keys(pRej).filter(function(cid){return Object.keys(pRej[cid]).length;});
+  var total=cids.reduce(function(s,cid){return s+Object.keys(pRej[cid]).length;},0);
   if(!total){alert('Reddedilecek değişiklik yok.');return;}
-  if(!confirm(total+' değişiklik staging\'den geri alınacak ve yayınlanacak. Devam?'))return;
-
-  var btn=document.getElementById('apvBtn');
-  if(btn){btn.disabled=true;btn.textContent='\u29b3 Reddedilenler uygulanıyor...';}
+  if(!confirm(total+' değişiklik geri alınacak; yayındaki değerler korunacak. Devam?'))return;
   var errors=[];
-
-  try{
-    var cids=Object.keys(pRej).filter(function(cid){return Object.keys(pRej[cid]).length>0;});
-    for(var i=0;i<cids.length;i++){
-      var cid=cids[i];
-      var sf=sMap[cid];if(!sf)continue;
-      var rejMap=pRej[cid];
-      var mainA=mMap[cid]?mMap[cid].analyses||[]:[];
-
-      try{
-        var newA=sf.content.analyses.slice();
-
-        Object.keys(rejMap).forEach(function(name){
-          var type=rejMap[name];
-          if(type==='add'){
-            /* Tracker added it — remove from staging */
-            newA=newA.filter(function(a){return a.name!==name;});
-          } else if(type==='del'){
-            /* Tracker deleted it — restore from main at original position */
-            var orig=mainA.find(function(a){return a.name===name;});
-            if(orig&&!newA.some(function(a){return a.name===name;})){
-              var origIdx=mainA.indexOf(orig);
-              /* Find nearest preceding mainA neighbour that still exists in newA */
-              var insertAfter=-1;
-              for(var k=origIdx-1;k>=0;k--){
-                var prevName=mainA[k].name;
-                var fi=newA.findIndex(function(a){return a.name===prevName;});
-                if(fi!==-1){insertAfter=fi;break;}
-              }
-              if(insertAfter===-1)newA.unshift(Object.assign({},orig));
-              else newA.splice(insertAfter+1,0,Object.assign({},orig));
-            }
-          } else if(type==='chg'){
-            /* Tracker changed price — revert to main price */
-            var origM=mainA.find(function(a){return a.name===name;});
-            if(origM)newA=newA.map(function(a){
-              if(a.name!==name)return a;
-              return Object.assign({},a,{price:origM.price,currency:origM.currency||a.currency});
-            });
-          }
-        });
-
-        /* Strip _pid before writing */
-        var cleanA=newA.map(function(a){var x=Object.assign({},a);delete x._pid;return x;});
-        var nc=Object.assign({},sf.content,{analyses:cleanA});
-        var cn=centers.find(function(c){return c.id===cid;});
-        var wa=await apiWrite('data/analyses/'+cid+'.json',nc,sf.sha,
-          'fix: değişiklikler reddedildi — '+(cn?cn.name:cid));
-        sMap[cid]={content:nc,sha:(wa&&wa.content)?wa.content.sha:sf.sha};
-        sMap[cid].content.analyses.forEach(function(a,idx){a._pid=cid+'_'+idx;});
-        mMap[cid]=nc;
-      }catch(we){
-        var cn2=centers.find(function(c){return c.id===cid;});
-        errors.push((cn2?cn2.name:cid)+': '+we.message);
-      }
-    }
-
-    if(errors.length)alert('Bazı merkezler kaydedilemedi:\n'+errors.join('\n'));
-
-    await triggerMerge('Reddedilen değişiklikler uygulandı');
-    pRej={};
-    buildRKW();buildAllCats();buildDLs();
-    updSum();renderChanges();renderCatalog();updApvBtn();
-    document.getElementById('hdrMeta').textContent='Reddedilenler yayınlandı. Main 30-60 sn içinde güncellenecek.';
-    document.getElementById('hdrMeta').style.color='#aaff88';
-  }catch(e){
-    alert('Hata: '+e.message);
+  for(var i=0;i<cids.length;i++){
+    try{await saveAnalyses(cids[i]);}catch(e){errors.push(ctrName(cids[i])+': '+e.message);}
   }
-  if(btn){btn.disabled=false;btn.textContent='\u2713 Onayla ve Yayınla';}
+  renderAll();checkStagingDrift();
+  if(errors.length)alert('Bazı merkezler kaydedilemedi:\n'+errors.join('\n'));
+  else setMeta('✅ Reddedilen değişiklikler geri alındı.','#aaff88');
 }
+
+/* ═══ SCAN ═══════════════════════════════════════════════════════════════════
+   Sites cannot be read from the browser, so the scan runs on GitHub (tracker.yml).
+   Results land on staging and in data/scan_status.json. */
+function canScan(cid){
+  if(!cfgMap)return true;
+  var c=cfgMap[cid];
+  return!!c&&c.fetch_method!=='manual'&&c.fetch_method!=='html_dynamic';
+}
+function failedScans(){return centers.filter(function(c){return c.active!==false&&canScan(c.id)&&scanSt[c.id]&&!scanSt[c.id].ok;});}
+function trDate(iso){return iso?new Date(iso).toLocaleDateString('tr-TR'):'—';}
+function scanBtn(cid){
+  if(!canScan(cid))return'';
+  return'<button class="btn btn-sm btn-ghost scan-btn" title="Bu merkezin sitesini okuyup yeni fiyatları getir"'
+    +(scanJob?' disabled':'')+' onclick="startScan([\''+jsS(cid)+'\'])">🔄 Tara</button>';
+}
+function changeText(s){
+  var c=s.changes||{},p=[];
+  if(c.updated)p.push(c.updated+' fiyat');if(c.added)p.push(c.added+' yeni');if(c.removed)p.push(c.removed+' silinen');
+  if(s.unresolved&&s.unresolved.length)p.push(s.unresolved.length+' elle kontrol');
+  return p.length?p.join(', '):'değişiklik yok';
+}
+function scanText(cid){
+  var s=scanSt[cid];
+  if(!canScan(cid))return'<div class="scan-st">✋ Siteden okunamıyor, elle güncellenir.</div>';
+  if(!s)return'<div class="scan-st">Henüz taranmadı.</div>';
+  if(s.ok)return'<div class="scan-st">✅ '+trDate(s.last_success)+' tarandı: '+esc(changeText(s))+lowMatch(s)+'</div>';
+  return'<div class="scan-st bad">❌ '+trDate(s.last_attempt)+': '+esc(s.error)+'<br>Son başarılı okuma: '+trDate(s.last_success)+'</div>';
+}
+/* "No change" means little when most of the list is not found on the page */
+function lowMatch(s){
+  var m=s.matched;
+  return m&&m[1]&&m[0]<m[1]/2?'<br>⚠️ Listedeki '+m[1]+' analizin yalnızca '+m[0]+' tanesi sayfayla eşleşiyor; diğerlerini elle kontrol edin.':'';
+}
+function renderScan(){
+  var bar=document.getElementById('scanBar'),notes=document.getElementById('scanNotes');
+  document.getElementById('scanAllBtn').disabled=!!scanJob;
+  document.querySelectorAll('.scan-btn').forEach(function(b){b.disabled=!!scanJob;});
+
+  var j=scanJob||renderScan.last,html='';
+  if(scanJob){
+    var min=Math.floor((Date.now()-j.started)/60000);
+    html='<div class="info-box scan-bar"><div><span class="spin"></span><strong>'+esc(j.label)+' taranıyor</strong> — '
+      +(j.running?'siteler okunuyor':'GitHub\'da sıra bekleniyor')+(min?' ('+min+' dk)':'')
+      +'.<br><small>Bu sırada panelde çalışabilirsiniz. Tüm merkezlerin taranması birkaç dakika sürebilir.</small></div></div>';
+  }else if(j&&j.done){
+    var seen=centers.filter(function(c){return scanSt[c.id]&&scanSt[c.id].last_attempt!==j.before[c.id];});
+    var bad=seen.filter(function(c){return!scanSt[c.id].ok;}),good=seen.filter(function(c){return scanSt[c.id].ok;});
+    html='<div class="'+(j.error||bad.length?'warn-box':'ok-box')+' scan-bar"><div>';
+    if(j.error)html+='<strong>Tarama tamamlanamadı.</strong> '+esc(j.error)+(j.url?' <a href="'+esc(j.url)+'" target="_blank" rel="noopener">Ayrıntı</a>':'')+'<br>';
+    if(good.length)html+='<strong>✅ '+good.length+' merkez okundu.</strong><br>'
+      +good.map(function(c){return esc(c.name)+': '+esc(changeText(scanSt[c.id]))+lowMatch(scanSt[c.id]);}).join('<br>')+'<br>';
+    if(bad.length)html+='<strong>❌ '+bad.length+' merkez okunamadı:</strong><br>'
+      +bad.map(function(c){return esc(c.name)+': '+esc(scanSt[c.id].error);}).join('<br>')
+      +(bad.some(function(c){return/bağlanılamadı/.test(scanSt[c.id].error);})
+        ?'<br><small>Bazı üniversite siteleri GitHub\'a kapalı. Bu merkezleri Mac\'inizdeki “fiyat-tara” aracıyla okutabilirsiniz.</small>':'');
+    if(!j.error&&!seen.length)html+='Taranacak merkez yoktu.';
+    if(j.stale)html+='<br><strong>Kaydedilmemiş değişiklikleriniz olduğu için liste yenilenmedi.</strong> Yayınladıktan sonra ↻ Yenile deyin.';
+    html+='</div>'+(bad.length?'<button class="btn btn-sm btn-ghost" onclick="startScan([\'--failed\'])">🔄 Okunamayanları tekrar tara</button>':'')
+      +'<button class="btn btn-sm btn-ghost" onclick="renderScan.last=null;renderScan()">Kapat</button></div>';
+  }
+  bar.innerHTML=html;
+
+  notes.innerHTML=centers.filter(function(c){return scanSt[c.id]&&(scanSt[c.id].unresolved||[]).length;}).map(function(c){
+    var u=scanSt[c.id].unresolved,pu=c.pricing_url||c.url;
+    return'<details class="warn-box" style="margin-bottom:10px;"><summary style="cursor:pointer"><strong>⚠️ '+esc(c.name)+':</strong> '
+      +u.length+' satırı elle kontrol edin</summary><p style="font-size:12px;margin:6px 0;">Sayfada değişen bu satırlar listedeki bir analizle güvenle eşleştirilemedi.'
+      +(pu?' <a href="'+esc(pu)+'" target="_blank" rel="noopener">Fiyat sayfası ↗</a>':'')+'</p><ul style="margin:0 0 8px 18px;font-size:12px;">'
+      +u.map(function(n){return'<li>'+esc(n.text)+' <span style="color:var(--muted)">('+trDate(n.date)+')</span></li>';}).join('')
+      +'</ul><button class="btn btn-sm btn-ghost" onclick="clearNotes(this,\''+jsS(c.id)+'\')">✓ Kontrol ettim, kaldır</button></details>';
+  }).join('');
+}
+async function clearNotes(btn,cid){
+  if(!tok){openTokModal(function(){clearNotes(btn,cid);});return;}
+  btn.disabled=true;
+  var seen=(scanSt[cid].unresolved||[]).map(function(n){return n.text;});
+  try{
+    scanSt=(await apiUpdate('data/scan_status.json',function(st){
+      st=st||{};
+      if(st[cid])st[cid].unresolved=(st[cid].unresolved||[]).filter(function(n){return seen.indexOf(n.text)===-1;});
+      return st;
+    },'chore: '+ctrName(cid)+' uyarıları kontrol edildi')).content;
+    renderScan();
+  }catch(e){btn.disabled=false;alert('Hata: '+e.message);}
+}
+async function startScan(ids){
+  if(!tok){openTokModal(function(){startScan(ids);});return;}
+  if(scanJob)return;
+  var all=!ids.length,label=all?'Tüm merkezler':ids[0]==='--failed'?'Okunamayan merkezler':ids.map(ctrName).join(', ');
+  if(all&&!confirm('Tüm aktif merkezlerin siteleri okunacak. Birkaç dakika sürebilir.\n\nBulunan değişiklikler siz onaylamadan yayınlanmaz. Başlansın mı?'))return;
+  scanJob={label:label,started:Date.now(),before:{}};
+  Object.keys(scanSt).forEach(function(id){scanJob.before[id]=scanSt[id].last_attempt;});
+  renderScan();
+  try{
+    /* So that the scan uses links just edited in the panel */
+    await saveCenterEdits(all||ids[0]==='--failed'?Object.keys(pCE):ids);updApvBtn();
+    scanJob.req=await dispatchWf('tracker.yml',{centers:ids.join(' ')});
+    sessionStorage.setItem('scanJob',JSON.stringify(scanJob));
+  }catch(e){scanJob=null;renderScan();alert('Tarama başlatılamadı.\n\n'+e.message);return;}
+  followScan();
+}
+async function followScan(){
+  var job=scanJob;
+  var run=await waitRun('tracker.yml',job.req,30,function(r){job.running=!!r&&r.status==='in_progress';renderScan();});
+  job.done=true;
+  if(!run)job.error='Sonuç 30 dakika içinde alınamadı.';
+  else if(run.conclusion!=='success'){job.error='GitHub\'daki işlem hata verdi.';job.url=run.html_url;}
+  scanJob=null;renderScan.last=job;sessionStorage.removeItem('scanJob');
+  if(hasPending()){
+    job.stale=true;
+    var f=await apiRead(STAGING,'data/scan_status.json');if(f)scanSt=f.content;
+    renderCenters();renderScan();
+  }else await loadAll();
+}
+/* Continue following a scan after the page was reloaded */
+(function(){
+  try{scanJob=JSON.parse(sessionStorage.getItem('scanJob'));}catch(e){}
+  if(scanJob)followScan();
+})();
 
 /* ═══ HELPERS ════════════════════════════════════════════════════════════════ */
 function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}

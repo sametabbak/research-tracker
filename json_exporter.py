@@ -10,6 +10,8 @@ Key improvements over v1:
   - Merges changes into the curated file instead of rebuilding it (price_merge.py)
 """
 
+from __future__ import annotations
+
 import json
 import re
 from pathlib import Path
@@ -47,6 +49,7 @@ def export_center(center: dict, result: dict, diff_report: dict,
 
     if not new_items:
         _print_table_diagnostics(center, result)
+        raise ValueError("Sayfada okunabilir fiyat tablosu bulunamadı; veriler korunuyor.")
     _check_not_collapsed(old_items, new_items)
 
     # A file that exists but cannot be read must stop here, not be replaced.
@@ -54,6 +57,9 @@ def export_center(center: dict, result: dict, diff_report: dict,
     existing = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
     analyses, report = price_merge.merge(existing.get("analyses", []), old_items, new_items)
+
+    # How much of the list this page can keep up to date
+    report["matched"] = [len(price_merge.link(new_items, analyses)), len(analyses)]
 
     # Rows the parser cannot split reliably: never guess, but say they changed
     if previous:
@@ -354,6 +360,7 @@ def _parse_price(raw: str) -> float | None:
       "800 TL"        → 800.0
       "1.500"         → 1500.0
       "1,200.00"      → 1200.0
+      "1.250.00"      → 1250.0  (decimal point typed as a dot)
       "500-750"       → 500.0  (takes lower bound of range)
       "1.200,00 + KDV"→ 1200.0
       ""              → None
@@ -381,15 +388,14 @@ def _parse_price(raw: str) -> float | None:
 
     cleaned = cleaned.rstrip(".,")   # "4.500 TL." → "4.500"
 
-    if re.match(r"^\d{1,3}([.,]\d{3})+$", cleaned):
+    if re.match(r"^[1-9]\d{0,2}([.,])\d{3}(\1\d{3})*$", cleaned):
         # thousands separators only: "1.200", "1,200", "1.200.000"
         cleaned = re.sub(r"[.,]", "", cleaned)
-    elif cleaned.rfind(",") > cleaned.rfind("."):
-        # Turkish: 1.200,50 → 1200.50
-        cleaned = cleaned.replace(".", "").replace(",", ".")
     else:
-        # English: 1,200.50 → 1200.50
-        cleaned = cleaned.replace(",", "")
+        # The last separator is the decimal one, whatever the style:
+        # "1.200,50", "1,200.50", "1.200.50" → 1200.50
+        whole, sep, decimals = re.match(r"^(.*?)(?:([.,])([^.,]*))?$", cleaned).groups()
+        cleaned = re.sub(r"[.,]", "", whole) + (f".{decimals}" if sep else "")
 
     try:
         value = float(cleaned)

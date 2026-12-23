@@ -15,6 +15,8 @@ with the PREVIOUS SNAPSHOT of the same page and applies only the difference:
 Everything still goes to staging, so each change is approved in the panel.
 """
 
+from __future__ import annotations
+
 import re
 import unicodedata
 from collections import defaultdict
